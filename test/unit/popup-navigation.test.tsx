@@ -68,6 +68,22 @@ describe('Popup navigation', () => {
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeTruthy();
   });
 
+  it('opens User Scripts from Home with the 3 shortcut', async () => {
+    const presenter = new PopupPresenter(createMockChromeApi(), createMockBrowserApi());
+
+    await presenter.ensureTabListLoaded();
+    render(<Popup presenter={presenter} />);
+    fireEvent.keyDown(document, { key: 'u' });
+    await screen.findByRole('heading', { name: 'Home' });
+
+    expect(screen.getByRole('button', { name: /3 User Scripts/ })).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: '3' });
+
+    expect(await screen.findByRole('heading', { name: 'User Scripts' })).toBeTruthy();
+    expect(presenter.navigation().page).toBe('userScripts');
+  });
+
   it('loads the default mode preference and persists a Settings change', async () => {
     const chrome = createMockChromeApi([{
       id: 1,
