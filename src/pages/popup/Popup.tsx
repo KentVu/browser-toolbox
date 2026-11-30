@@ -3,6 +3,7 @@ import Home from './Home';
 import Settings from './Settings';
 import { TabManagement } from './TabManagement';
 import { PopupPresenter } from './PopupPresenter';
+import UserScripts from './UserScripts';
 
 interface PopupProps {
   presenter: PopupPresenter;
@@ -70,6 +71,12 @@ export default function Popup({ presenter }: PopupProps) {
       {page === 'settings' && (
         <Settings
           presenter={presenter.settingsPresenter}
+          onUpOneLevel={() => presenter.goUpOneLevel()}
+        />
+      )}
+      {page === 'userScripts' && (
+        <UserScripts
+          presenter={presenter.userScriptsPresenter}
           onUpOneLevel={() => presenter.goUpOneLevel()}
         />
       )}

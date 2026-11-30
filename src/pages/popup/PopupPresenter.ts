@@ -6,6 +6,7 @@ import {
   DEFAULT_MODE,
   SettingsPresenter,
 } from './SettingsPresenter';
+import { UserScriptsPresenter } from './UserScriptsPresenter';
 
 export {
   LAST_TAB_LIST_KEY,
@@ -20,8 +21,10 @@ export {
 export type { CachedTabList, ShortcutAction } from './TabManagementPresenter';
 export { DEFAULT_MODE, DEFAULT_MODE_KEY, START_IN_SEARCH_MODE_KEY, SettingsPresenter } from './SettingsPresenter';
 export type { PopupMode, SettingsState } from './SettingsPresenter';
+export { UserScriptsPresenter } from './UserScriptsPresenter';
+export type { UserScriptsState } from './UserScriptsPresenter';
 
-export type PopupPage = 'home' | 'tabManagement' | 'settings';
+export type PopupPage = 'home' | 'tabManagement' | 'settings' | 'userScripts';
 
 export type PopupNavigationState = {
   page: PopupPage;
@@ -30,6 +33,7 @@ export type PopupNavigationState = {
 export class PopupPresenter {
   readonly tabManagementPresenter: TabManagementPresenter;
   readonly settingsPresenter: SettingsPresenter;
+  readonly userScriptsPresenter: UserScriptsPresenter;
   private navigationState: PopupNavigationState = { page: DEFAULT_MODE };
   private readonly listeners = new Set<() => void>();
   private initialLoad?: Promise<void>;
@@ -38,6 +42,7 @@ export class PopupPresenter {
   constructor(chrome: ChromeApi, browser: BrowserApi) {
     this.tabManagementPresenter = new TabManagementPresenter(chrome, browser);
     this.settingsPresenter = new SettingsPresenter(chrome);
+    this.userScriptsPresenter = new UserScriptsPresenter(chrome);
   }
 
   navigation = (): PopupNavigationState => this.navigationState;
@@ -98,6 +103,8 @@ export class PopupPresenter {
         this.openPage('tabManagement');
       } else if (key === '2') {
         this.openPage('settings');
+      } else if (key === '3') {
+        this.openPage('userScripts');
       }
       return;
     }

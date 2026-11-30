@@ -97,6 +97,13 @@ Some pages like the "Side Panel" don't work the exact same in Chrome and Firefox
 the source code for the side panel, it won't automatically be included in the dist file to prevent cross browser
 build warnings.
 
+#### User Scripts popup mode
+The popup's User Scripts page lets users save JavaScript that runs on explicitly selected HTTP(S) match patterns.
+Chrome builds declare the `userScripts` permission; Firefox builds request it at runtime. Both builds request
+optional website access only when a script is added or enabled. Chrome users must also enable **Allow User Scripts**
+on the extension's details page. Saved scripts run in the browser's user-script world and do not receive extension
+messaging by default.
+
 To include the side panel for Chrome add the following to the `manifest.json`:
 
 ```typescript
