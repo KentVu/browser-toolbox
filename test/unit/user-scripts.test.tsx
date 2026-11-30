@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Popup from '@pages/popup/Popup';
 import { PopupPresenter } from '@src/pages/popup/PopupPresenter';
@@ -22,7 +22,7 @@ describe('User Scripts page', () => {
     expect(await screen.findByLabelText('JavaScript source')).toBeTruthy();
   });
 
-  it('reports that user scripts are allowed on the current page before submitting', async () => {
+  it('does not warn when user scripts are allowed on the current page', async () => {
     const chrome = createMockChromeApi([], {
       id: 1,
       title: 'Example',
@@ -36,8 +36,10 @@ describe('User Scripts page', () => {
     await screen.findByRole('heading', { name: 'Home' });
     fireEvent.keyDown(document, { key: '3' });
 
-    expect(await screen.findByText('User Scripts are allowed on this page.')).toBeTruthy();
-    expect(chrome.userScripts.hasHostPermissions).toHaveBeenCalledWith(['https://example.com/*']);
+    await waitFor(() => {
+      expect(chrome.userScripts.hasHostPermissions).toHaveBeenCalledWith(['https://example.com/*']);
+    });
+    expect(screen.queryByText('User Scripts are not allowed on this page.')).toBeNull();
   });
 
   it('reports when user scripts are not allowed on the current page before submitting', async () => {
