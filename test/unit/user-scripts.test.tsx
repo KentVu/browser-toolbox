@@ -22,27 +22,7 @@ describe('User Scripts page', () => {
     expect(await screen.findByLabelText('JavaScript source')).toBeTruthy();
   });
 
-  it('does not warn when user scripts are allowed on the current page', async () => {
-    const chrome = createMockChromeApi([], {
-      id: 1,
-      title: 'Example',
-      url: 'https://example.com/page',
-    });
-    const presenter = new PopupPresenter(chrome, createMockBrowserApi());
-    await presenter.ensureTabListLoaded();
-    render(<Popup presenter={presenter} />);
-
-    fireEvent.keyDown(document, { key: 'u' });
-    await screen.findByRole('heading', { name: 'Home' });
-    fireEvent.keyDown(document, { key: '3' });
-
-    await waitFor(() => {
-      expect(chrome.userScripts.hasHostPermissions).toHaveBeenCalledWith(['https://example.com/*']);
-    });
-    expect(screen.queryByText('User Scripts are not allowed on this page.')).toBeNull();
-  });
-
-  it('reports when user scripts are not allowed on the current page before submitting', async () => {
+  it('does not warn when User Scripts is enabled but page access has not been granted', async () => {
     const chrome = createMockChromeApi([], {
       id: 1,
       title: 'Example',
@@ -57,6 +37,31 @@ describe('User Scripts page', () => {
     await screen.findByRole('heading', { name: 'Home' });
     fireEvent.keyDown(document, { key: '3' });
 
+    await waitFor(() => {
+      expect(presenter.userScriptsPresenter.s().pagePermissionStatus).toBe('allowed');
+    });
+    expect(chrome.userScripts.hasHostPermissions).not.toHaveBeenCalled();
+    expect(screen.queryByText('User Scripts are not allowed on this page.')).toBeNull();
+  });
+
+  it('warns when the User Scripts API is disabled without checking page access', async () => {
+    const chrome = createMockChromeApi([], {
+      id: 1,
+      title: 'Example',
+      url: 'https://example.com/page',
+    });
+    vi.spyOn(chrome.userScripts, 'hasPermission').mockResolvedValue(false);
+    vi.spyOn(chrome.userScripts, 'isAvailable').mockReturnValue(false);
+    vi.spyOn(chrome.userScripts, 'hasHostPermissions').mockResolvedValue(false);
+    const presenter = new PopupPresenter(chrome, createMockBrowserApi());
+    await presenter.ensureTabListLoaded();
+    render(<Popup presenter={presenter} />);
+
+    fireEvent.keyDown(document, { key: 'u' });
+    await screen.findByRole('heading', { name: 'Home' });
+    fireEvent.keyDown(document, { key: '3' });
+
     expect(await screen.findByText('User Scripts are not allowed on this page.')).toBeTruthy();
+    expect(chrome.userScripts.hasHostPermissions).not.toHaveBeenCalled();
   });
 });

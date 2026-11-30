@@ -64,6 +64,25 @@ describe('UserScriptsPresenter', () => {
     expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
   });
 
+  it('checks page-host access when saving, not during the pre-save status check', async () => {
+    const chrome = createMockChromeApi([], {
+      id: 1,
+      title: 'Example',
+      url: 'https://example.com/page',
+    });
+    vi.spyOn(chrome.userScripts, 'hasHostPermissions').mockResolvedValue(false);
+    const presenter = new UserScriptsPresenter(chrome);
+
+    await presenter.checkPagePermission();
+
+    expect(presenter.s().pagePermissionStatus).toBe('allowed');
+    expect(chrome.userScripts.hasHostPermissions).not.toHaveBeenCalled();
+
+    expect(await presenter.saveScript(draft)).toBe(true);
+    expect(chrome.userScripts.hasHostPermissions).toHaveBeenCalledWith(['https://example.com/*']);
+    expect(chrome.userScripts.requestHostPermissions).toHaveBeenCalledWith(['https://example.com/*']);
+  });
+
   it('keeps a saved script visible when background registration fails', async () => {
     const chrome = createMockChromeApi();
     vi.spyOn(chrome.runtime, 'sendMessage').mockResolvedValue({
