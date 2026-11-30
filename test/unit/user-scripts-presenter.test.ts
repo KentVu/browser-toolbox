@@ -73,9 +73,9 @@ describe('UserScriptsPresenter', () => {
     vi.spyOn(chrome.userScripts, 'hasHostPermissions').mockResolvedValue(false);
     const presenter = new UserScriptsPresenter(chrome);
 
-    await presenter.checkPagePermission();
+    await presenter.checkUserScriptsEnabled();
 
-    expect(presenter.s().pagePermissionStatus).toBe('allowed');
+    expect(presenter.s().userScriptsApiStatus).toBe('enabled');
     expect(chrome.userScripts.hasHostPermissions).not.toHaveBeenCalled();
 
     expect(await presenter.saveScript(draft)).toBe(true);

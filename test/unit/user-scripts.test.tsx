@@ -38,10 +38,10 @@ describe('User Scripts page', () => {
     fireEvent.keyDown(document, { key: '3' });
 
     await waitFor(() => {
-      expect(presenter.userScriptsPresenter.s().pagePermissionStatus).toBe('allowed');
+      expect(presenter.userScriptsPresenter.s().userScriptsApiStatus).toBe('enabled');
     });
     expect(chrome.userScripts.hasHostPermissions).not.toHaveBeenCalled();
-    expect(screen.queryByText('User Scripts are not allowed on this page.')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('warns when the User Scripts API is disabled without checking page access', async () => {
@@ -51,7 +51,6 @@ describe('User Scripts page', () => {
       url: 'https://example.com/page',
     });
     vi.spyOn(chrome.userScripts, 'hasPermission').mockResolvedValue(false);
-    vi.spyOn(chrome.userScripts, 'isAvailable').mockReturnValue(false);
     vi.spyOn(chrome.userScripts, 'hasHostPermissions').mockResolvedValue(false);
     const presenter = new PopupPresenter(chrome, createMockBrowserApi());
     await presenter.ensureTabListLoaded();
@@ -61,7 +60,8 @@ describe('User Scripts page', () => {
     await screen.findByRole('heading', { name: 'Home' });
     fireEvent.keyDown(document, { key: '3' });
 
-    expect(await screen.findByText('User Scripts are not allowed on this page.')).toBeTruthy();
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(chrome.userScripts.hasPermission).toHaveBeenCalled();
     expect(chrome.userScripts.hasHostPermissions).not.toHaveBeenCalled();
   });
 });
