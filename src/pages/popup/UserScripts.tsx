@@ -62,9 +62,9 @@ export default function UserScripts({ presenter, onUpOneLevel }: UserScriptsProp
       <p className="mb-3 text-[10px] text-gray-400">
         Scripts run on the listed websites. Review their source before saving.
       </p>
-      {state.pagePermissionStatus === 'not-allowed' && (
+      {state.userScriptsApiStatus === 'disabled' && (
         <p role="status" className="mb-3 text-xs text-amber-300">
-          User Scripts are not allowed on this page.
+          User Scripts are not enabled. Enable them in extension settings.
         </p>
       )}
 
@@ -198,7 +198,7 @@ function useUserScriptsState(presenter: UserScriptsPresenter) {
     setSnapshot(presenter.s());
     const unsubscribe = presenter.subscribe(() => setSnapshot(presenter.s()));
     void presenter.load();
-    void presenter.checkPagePermission();
+    void presenter.checkUserScriptsEnabled();
     return unsubscribe;
   }, [presenter]);
   return snapshot;

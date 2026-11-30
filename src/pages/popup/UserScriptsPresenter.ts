@@ -13,7 +13,7 @@ import {
 export type UserScriptsState = {
   scripts: UserScriptDefinition[];
   isLoading: boolean;
-  pagePermissionStatus: 'checking' | 'allowed' | 'not-allowed';
+  userScriptsApiStatus: 'checking' | 'enabled' | 'disabled';
   errorMessage?: string;
 };
 
@@ -21,7 +21,7 @@ export class UserScriptsPresenter {
   private state: UserScriptsState = {
     scripts: [],
     isLoading: false,
-    pagePermissionStatus: 'checking',
+    userScriptsApiStatus: 'checking',
   };
   private readonly listeners = new Set<() => void>();
   private loadPromise?: Promise<void>;
@@ -59,32 +59,22 @@ export class UserScriptsPresenter {
     return this.loadPromise;
   };
 
-  async checkPagePermission(): Promise<void> {
-    this.setState({ pagePermissionStatus: 'checking' });
+  async checkUserScriptsEnabled(): Promise<void> {
+    this.setState({ userScriptsApiStatus: 'checking' });
     try {
       if (!this.chrome.userScripts.isAvailable()) {
-        this.setState({ pagePermissionStatus: 'not-allowed' });
+        this.setState({ userScriptsApiStatus: 'disabled' });
         return;
       }
 
-      const tab = await this.chrome.tabs.getCurrent();
-      const pageHostPattern = tab?.url ? pageMatchPattern(tab.url) : undefined;
-      if (!pageHostPattern) {
-        this.setState({ pagePermissionStatus: 'not-allowed' });
-        return;
-      }
-
-      const [hasPermission, hasPageHostPermission] = await Promise.all([
-        this.chrome.userScripts.hasPermission(),
-        this.chrome.userScripts.hasHostPermissions([pageHostPattern]),
-      ]);
+      const hasPermission = await this.chrome.userScripts.hasPermission();
       this.setState({
-        pagePermissionStatus: hasPermission && hasPageHostPermission ? 'allowed' : 'not-allowed',
+        userScriptsApiStatus: hasPermission ? 'enabled' : 'disabled',
       });
     } catch (error) {
       this.setState({
-        pagePermissionStatus: 'not-allowed',
-        errorMessage: `Unable to check whether User Scripts can run on this page: ${errorMessage(error)}`,
+        userScriptsApiStatus: 'disabled',
+        errorMessage: `Unable to check whether the User Scripts API is enabled: ${errorMessage(error)}`,
       });
     }
   }
@@ -204,16 +194,4 @@ export class UserScriptsPresenter {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function pageMatchPattern(pageUrl: string): string | undefined {
-  try {
-    const url = new URL(pageUrl);
-    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !url.hostname) {
-      return undefined;
-    }
-    return `${url.protocol}//${url.hostname}/*`;
-  } catch {
-    return undefined;
-  }
 }
