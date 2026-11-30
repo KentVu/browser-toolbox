@@ -781,6 +781,26 @@ describe('Popup', () => {
       expect(chrome.tabs.move).toHaveBeenCalledTimes(2);
     });
 
+    it('removes other-window indicators after an Alt-move from another window', async () => {
+      const here = { id: 1, title: 'Here', url: 'https://here.example.com/', lastAccessed: 3000, windowId: 10, active: true };
+      const there = { id: 2, title: 'There', url: 'https://there.example.com/', lastAccessed: 2000, windowId: 20, active: true };
+      setup([here, there], here);
+
+      await renderAndWaitForTitle(presenter, 'Here');
+      fireEvent.keyDown(document, { key: presenter.tabManagementPresenter.s().tabKeyMap.get(there.id)! });
+      fireEvent.keyDown(document, { key: ']', altKey: true });
+
+      await waitFor(() => {
+        const movedTab = presenter.tabManagementPresenter.s().tabList.find(tab => tab.id === there.id);
+        expect(movedTab?.windowId).toBe(here.windowId);
+      });
+
+      const movedItem = (await screen.findByText('There')).closest('li')!;
+      expect(within(movedItem).queryByLabelText('Window 2')).toBeNull();
+      expect(within(movedItem).queryByLabelText('Active in other window')).toBeNull();
+      expect(movedItem.classList.contains('active-elsewhere')).toBe(false);
+    });
+
     it('moves the already active tab with Alt-] without activating or closing the popup', async () => {
       const currentTab = tabList[1];
       setup(tabList, currentTab);
