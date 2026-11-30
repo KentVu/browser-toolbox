@@ -40,6 +40,21 @@ export function createMockChromeApi(tabs: Tab[] = [], currentTab?: Tab): ChromeA
         localStorage.set(key, value);
       },
     },
+    userScripts: {
+      isAvailable: vi.fn().mockReturnValue(true),
+      hasPermission: vi.fn().mockResolvedValue(true),
+      requestPermission: vi.fn().mockResolvedValue(true),
+      hasHostPermissions: vi.fn().mockResolvedValue(true),
+      requestHostPermissions: vi.fn().mockResolvedValue(true),
+      getRegistered: vi.fn().mockResolvedValue([]),
+      register: vi.fn().mockResolvedValue(undefined),
+      update: vi.fn().mockResolvedValue(undefined),
+      unregister: vi.fn().mockResolvedValue(undefined),
+    },
+    runtime: {
+      sendMessage: vi.fn().mockResolvedValue({ ok: true }),
+      addMessageListener: vi.fn(),
+    },
     closePopup: vi.fn(),
   };
 }

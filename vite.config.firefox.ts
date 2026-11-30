@@ -12,6 +12,8 @@ export default mergeConfig(
       crx({
         manifest: {
           ...baseManifest,
+          optional_permissions: ['userScripts'],
+          optional_host_permissions: ['http://*/*', 'https://*/*'],
           background: {
             scripts: [ 'src/pages/background/index.ts' ]
           },

@@ -76,6 +76,7 @@ export default function Popup({ presenter }: PopupProps) {
       )}
       {page === 'userScripts' && (
         <UserScripts
+          presenter={presenter.userScriptsPresenter}
           onUpOneLevel={() => presenter.goUpOneLevel()}
         />
       )}

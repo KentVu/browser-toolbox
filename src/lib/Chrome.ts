@@ -33,6 +33,32 @@ export interface ChromeStorageApi {
     setLocal(key: string, value: unknown): Promise<void>;
 }
 
+export type UserScriptRegistration = {
+    id: string;
+    matches: string[];
+    js: Array<{ code: string }>;
+    runAt: 'document_start' | 'document_end' | 'document_idle';
+};
+
+export interface ChromeUserScriptsApi {
+    isAvailable(): boolean;
+    hasPermission(): Promise<boolean>;
+    requestPermission(): Promise<boolean>;
+    hasHostPermissions(matches: string[]): Promise<boolean>;
+    requestHostPermissions(matches: string[]): Promise<boolean>;
+    getRegistered(): Promise<Array<{ id: string }>>;
+    register(scripts: UserScriptRegistration[]): Promise<void>;
+    update(scripts: UserScriptRegistration[]): Promise<void>;
+    unregister(ids: string[]): Promise<void>;
+}
+
+export interface ChromeRuntimeApi {
+    sendMessage(message: unknown): Promise<unknown>;
+    addMessageListener(
+        listener: (message: unknown, sendResponse: (response?: unknown) => void) => boolean | void,
+    ): void;
+}
+
 class DefaultStorage implements ChromeStorageApi {
     async getLocal<T>(key: string): Promise<T | undefined> {
         const values = await chrome.storage.local.get(key);
@@ -41,6 +67,64 @@ class DefaultStorage implements ChromeStorageApi {
 
     async setLocal(key: string, value: unknown): Promise<void> {
         await chrome.storage.local.set({ [key]: value });
+    }
+}
+
+class DefaultUserScripts implements ChromeUserScriptsApi {
+    isAvailable(): boolean {
+        return typeof chrome.userScripts !== 'undefined';
+    }
+
+    private api(): typeof chrome.userScripts {
+        if (!this.isAvailable()) {
+            throw new Error('The User Scripts API is not available in this browser.');
+        }
+        return chrome.userScripts;
+    }
+
+    async hasPermission(): Promise<boolean> {
+        return chrome.permissions.contains({ permissions: ['userScripts'] });
+    }
+
+    async requestPermission(): Promise<boolean> {
+        return chrome.permissions.request({ permissions: ['userScripts'] });
+    }
+
+    async hasHostPermissions(matches: string[]): Promise<boolean> {
+        return chrome.permissions.contains({ origins: matches });
+    }
+
+    async requestHostPermissions(matches: string[]): Promise<boolean> {
+        return chrome.permissions.request({ origins: matches });
+    }
+
+    async getRegistered(): Promise<Array<{ id: string }>> {
+        return (await this.api().getScripts()).map(script => ({ id: script.id }));
+    }
+
+    async register(scripts: UserScriptRegistration[]): Promise<void> {
+        await this.api().register(scripts);
+    }
+
+    async update(scripts: UserScriptRegistration[]): Promise<void> {
+        await this.api().update(scripts);
+    }
+
+    async unregister(ids: string[]): Promise<void> {
+        await this.api().unregister({ ids });
+    }
+}
+
+class DefaultRuntime implements ChromeRuntimeApi {
+    sendMessage(message: unknown): Promise<unknown> {
+        return chrome.runtime.sendMessage(message);
+    }
+
+    addMessageListener(
+        listener: (message: unknown, sendResponse: (response?: unknown) => void) => boolean | void,
+    ): void {
+        chrome.runtime.onMessage.addListener((message, _sender, sendResponse) =>
+            listener(message, sendResponse));
     }
 }
 
@@ -54,6 +138,8 @@ class DefaultStorage implements ChromeStorageApi {
 export interface ChromeApi {
     tabs: ChromeTabApi;
     storage: ChromeStorageApi;
+    userScripts: ChromeUserScriptsApi;
+    runtime: ChromeRuntimeApi;
     closePopup(): void;
 }
 
@@ -174,10 +260,14 @@ class DefaultTabs extends ChromeTabApi {
 class DefaultChrome implements ChromeApi {
     tabs: ChromeTabApi;
     storage: ChromeStorageApi;
+    userScripts: ChromeUserScriptsApi;
+    runtime: ChromeRuntimeApi;
 
     constructor() {
         this.tabs = new DefaultTabs();
         this.storage = new DefaultStorage();
+        this.userScripts = new DefaultUserScripts();
+        this.runtime = new DefaultRuntime();
     }
 
     closePopup(): void {
