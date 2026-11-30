@@ -13,11 +13,16 @@ import {
 export type UserScriptsState = {
   scripts: UserScriptDefinition[];
   isLoading: boolean;
+  pagePermissionStatus: 'checking' | 'allowed' | 'not-allowed';
   errorMessage?: string;
 };
 
 export class UserScriptsPresenter {
-  private state: UserScriptsState = { scripts: [], isLoading: false };
+  private state: UserScriptsState = {
+    scripts: [],
+    isLoading: false,
+    pagePermissionStatus: 'checking',
+  };
   private readonly listeners = new Set<() => void>();
   private loadPromise?: Promise<void>;
 
@@ -53,6 +58,36 @@ export class UserScriptsPresenter {
     }
     return this.loadPromise;
   };
+
+  async checkPagePermission(): Promise<void> {
+    this.setState({ pagePermissionStatus: 'checking' });
+    try {
+      if (!this.chrome.userScripts.isAvailable()) {
+        this.setState({ pagePermissionStatus: 'not-allowed' });
+        return;
+      }
+
+      const tab = await this.chrome.tabs.getCurrent();
+      const pageHostPattern = tab?.url ? pageMatchPattern(tab.url) : undefined;
+      if (!pageHostPattern) {
+        this.setState({ pagePermissionStatus: 'not-allowed' });
+        return;
+      }
+
+      const [hasPermission, hasPageHostPermission] = await Promise.all([
+        this.chrome.userScripts.hasPermission(),
+        this.chrome.userScripts.hasHostPermissions([pageHostPattern]),
+      ]);
+      this.setState({
+        pagePermissionStatus: hasPermission && hasPageHostPermission ? 'allowed' : 'not-allowed',
+      });
+    } catch (error) {
+      this.setState({
+        pagePermissionStatus: 'not-allowed',
+        errorMessage: `Unable to check whether User Scripts can run on this page: ${errorMessage(error)}`,
+      });
+    }
+  }
 
   async saveScript(draft: UserScriptDraft, scriptId?: string): Promise<boolean> {
     const validationError = validateUserScriptDraft(draft);
@@ -169,4 +204,16 @@ export class UserScriptsPresenter {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function pageMatchPattern(pageUrl: string): string | undefined {
+  try {
+    const url = new URL(pageUrl);
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !url.hostname) {
+      return undefined;
+    }
+    return `${url.protocol}//${url.hostname}/*`;
+  } catch {
+    return undefined;
+  }
 }
