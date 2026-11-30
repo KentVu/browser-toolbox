@@ -21,7 +21,7 @@ export type { CachedTabList, ShortcutAction } from './TabManagementPresenter';
 export { DEFAULT_MODE, DEFAULT_MODE_KEY, START_IN_SEARCH_MODE_KEY, SettingsPresenter } from './SettingsPresenter';
 export type { PopupMode, SettingsState } from './SettingsPresenter';
 
-export type PopupPage = 'home' | 'tabManagement' | 'settings';
+export type PopupPage = 'home' | 'tabManagement' | 'settings' | 'userScripts';
 
 export type PopupNavigationState = {
   page: PopupPage;
@@ -98,6 +98,8 @@ export class PopupPresenter {
         this.openPage('tabManagement');
       } else if (key === '2') {
         this.openPage('settings');
+      } else if (key === '3') {
+        this.openPage('userScripts');
       }
       return;
     }
