@@ -14,7 +14,15 @@ export function createMockChromeApi(tabs: Tab[] = [], currentTab?: Tab): ChromeA
     activate: vi.fn().mockResolvedValue(undefined),
     activateWithoutFocus: vi.fn().mockResolvedValue(undefined),
     getByLastAccessed: vi.fn().mockImplementation(async () => sortByLastAccessed(openTabs)),
-    move: vi.fn().mockResolvedValue(undefined),
+    move: vi.fn().mockImplementation(async (_direction: 'toTheRight' | 'toTheLeft', tabId: number) => {
+      if (currentTab?.windowId !== undefined) {
+        openTabs = openTabs.map(tab =>
+          tab.id === tabId
+            ? { ...tab, windowId: currentTab.windowId, active: false }
+            : tab,
+        );
+      }
+    }),
     shift: vi.fn().mockResolvedValue(undefined),
     breakIntoNewWindow: vi.fn().mockResolvedValue(undefined),
     close: vi.fn().mockImplementation(async (tabId: number) => {
