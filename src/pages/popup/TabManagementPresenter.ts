@@ -423,6 +423,8 @@ class BrowseKeyMode implements PopupKeyMode {
       // Move relative to the active tab, without activating the moved tab
       // or closing the popup.
       await this.host.chrome.tabs.move(direction, selectedTabId);
+      await this.host.fetchTabList({ preservePage: true });
+      this.host.setState({ selectedTabId });
     });
   }
 

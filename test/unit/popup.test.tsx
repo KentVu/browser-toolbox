@@ -781,7 +781,7 @@ describe('Popup', () => {
       expect(chrome.tabs.move).toHaveBeenCalledTimes(2);
     });
 
-    it('updates an Alt-moved tab indicator after moving it from another window', async () => {
+    it('removes other-window indicators after an Alt-move from another window', async () => {
       const here = { id: 1, title: 'Here', url: 'https://here.example.com/', lastAccessed: 3000, windowId: 10, active: true };
       const there = { id: 2, title: 'There', url: 'https://there.example.com/', lastAccessed: 2000, windowId: 20, active: true };
       setup([here, there], here);
