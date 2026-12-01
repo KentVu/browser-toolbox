@@ -80,7 +80,6 @@ describe('VimMode', () => {
     expect(shadow.querySelector('#status')?.textContent).toContain('type a hint');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     expect(clicked).toHaveBeenCalledOnce();
     expect(shadow.querySelector('#status')?.textContent).toContain('Vim mode ON');
@@ -150,7 +149,6 @@ describe('VimMode', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     expect(clicked[0]).not.toHaveBeenCalled();
     expect(clicked[26]).toHaveBeenCalledOnce();
