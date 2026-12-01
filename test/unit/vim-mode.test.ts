@@ -51,6 +51,12 @@ function scrollableElement(): HTMLDivElement {
   return element;
 }
 
+function pressHintLabel(label: string): void {
+  for (const key of label) {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  }
+}
+
 describe('VimMode', () => {
   it('toggles Vim mode off when called while already active', () => {
     const mode = new VimMode(document);
@@ -80,7 +86,6 @@ describe('VimMode', () => {
     expect(shadow.querySelector('#status')?.textContent).toContain('type a hint');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     expect(clicked).toHaveBeenCalledOnce();
     expect(shadow.querySelector('#status')?.textContent).toContain('Vim mode ON');
@@ -91,7 +96,7 @@ describe('VimMode', () => {
     expect(document.querySelector('html > div')).toBeNull();
   });
 
-  it('copies the selected link URL when Ctrl-C is pressed without clicking it', () => {
+  it('copies a link URL when its label is typed in copy mode', () => {
     const link = visibleElement('a');
     link.href = 'https://example.com/destination';
     link.textContent = 'Destination';
@@ -101,15 +106,14 @@ describe('VimMode', () => {
     const mode = new VimMode(document, browser);
 
     mode.enable();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true }));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
 
     expect(browser.clipboard.writeText).toHaveBeenCalledWith('https://example.com/destination');
     expect(clicked).not.toHaveBeenCalled();
   });
 
-  it('copies the selected button text when Ctrl-C is pressed', () => {
+  it('copies clickable element text in copy mode', () => {
     const button = visibleElement('button');
     button.textContent = 'Save draft';
     document.body.appendChild(button);
@@ -117,9 +121,8 @@ describe('VimMode', () => {
     const mode = new VimMode(document, browser);
 
     mode.enable();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true }));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
 
     expect(browser.clipboard.writeText).toHaveBeenCalledWith('Save draft');
   });
@@ -137,7 +140,7 @@ describe('VimMode', () => {
     const labels = [...host.shadowRoot!.querySelectorAll('.hint')].map(hint => hint.textContent);
     expect(labels).toHaveLength(27);
     expect(new Set(labels).size).toBe(27);
-    expect(labels[26]).toBe('aa');
+    expect(labels.every(label => label?.length === 2)).toBe(true);
   });
 
   it('activates a clickable element whose label follows the first 26', () => {
@@ -148,15 +151,17 @@ describe('VimMode', () => {
 
     mode.enable();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const host = document.querySelector('html > div') as HTMLDivElement;
+    const targetLabel = [...host.shadowRoot!.querySelectorAll('.hint')][26].textContent!;
+    pressHintLabel(targetLabel.slice(0, 1));
+    expect(clicked[26]).not.toHaveBeenCalled();
+    pressHintLabel(targetLabel.slice(1));
 
     expect(clicked[0]).not.toHaveBeenCalled();
     expect(clicked[26]).toHaveBeenCalledOnce();
   });
 
-  it('copies a clickable element whose label follows the first 26', () => {
+  it('copies a clickable element with a multi-key label', () => {
     const links = Array.from({ length: 27 }, (_, index) => {
       const link = visibleElement('a');
       link.href = `https://example.com/${index}`;
@@ -167,34 +172,38 @@ describe('VimMode', () => {
     const mode = new VimMode(document, browser);
 
     mode.enable();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true }));
+    const host = document.querySelector('html > div') as HTMLDivElement;
+    const targetLabel = [...host.shadowRoot!.querySelectorAll('.hint')][26].textContent!;
+    pressHintLabel(targetLabel.slice(0, 1));
+    expect(browser.clipboard.writeText).not.toHaveBeenCalled();
+    pressHintLabel(targetLabel.slice(1));
 
     expect(browser.clipboard.writeText).toHaveBeenCalledTimes(1);
     expect(browser.clipboard.writeText).toHaveBeenCalledWith('https://example.com/26');
   });
 
   it('restores all hint badges after an invalid label key', () => {
-    document.body.appendChild(visibleElement('button'));
-    document.body.appendChild(visibleElement('button'));
+    for (let index = 0; index < 27; index += 1) {
+      document.body.appendChild(visibleElement('button'));
+    }
     const mode = new VimMode(document);
 
     mode.enable();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true }));
 
     const host = document.querySelector('html > div') as HTMLDivElement;
     const badges = [...host.shadowRoot!.querySelectorAll<HTMLElement>('.hint')];
-    expect(badges.map(badge => badge.style.opacity)).toEqual(['1', '0.35']);
+    expect(badges.slice(0, 26).every(badge => badge.style.opacity === '0.35')).toBe(true);
+    expect(badges[26].style.opacity).toBe('1');
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true }));
 
-    expect(badges.map(badge => badge.style.opacity)).toEqual(['1', '1']);
+    expect(badges.every(badge => badge.style.opacity === '1')).toBe(true);
   });
 
-  it('does not copy when no clickable element is selected', () => {
+  it('does not copy when the copy mode has no selected hint', () => {
     const link = visibleElement('a');
     link.href = 'https://example.com/destination';
     document.body.appendChild(link);
@@ -202,7 +211,7 @@ describe('VimMode', () => {
     const mode = new VimMode(document, browser);
 
     mode.enable();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true }));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
 
     expect(browser.clipboard.writeText).not.toHaveBeenCalled();
