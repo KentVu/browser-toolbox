@@ -152,7 +152,7 @@ export class VimMode {
     this.hints = targets.map((element, index) => {
       const badge = this.page.createElement('span');
       badge.className = 'hint';
-      const label = this.labelForScrollTarget(index, targets.length);
+      const label = this.labelFor(index, targets.length);
       badge.textContent = label;
       this.hintContainer?.appendChild(badge);
       return { element, label, badge };
@@ -420,14 +420,4 @@ export class VimMode {
     return label;
   }
 
-  private labelForScrollTarget(index: number, count: number): string {
-    const length = Math.max(1, Math.ceil(Math.log(count) / Math.log(HINT_KEYS.length)));
-    let remainder = index;
-    let label = '';
-    for (let position = 0; position < length; position += 1) {
-      label = HINT_KEYS[remainder % HINT_KEYS.length] + label;
-      remainder = Math.floor(remainder / HINT_KEYS.length);
-    }
-    return label;
-  }
 }
