@@ -22,6 +22,8 @@ type Hint = {
   badge: HTMLSpanElement;
 };
 
+type HintMode = 'click' | 'copy' | 'scroll';
+
 export class VimMode {
   private active = false;
   private hintsVisible = false;
@@ -30,7 +32,7 @@ export class VimMode {
   private hintContainer: HTMLDivElement | undefined;
   private statusButton: HTMLButtonElement | undefined;
   private hints: Hint[] = [];
-  private hintMode: 'click' | 'scroll' = 'click';
+  private hintMode: HintMode = 'click';
   private scrollTarget: HTMLElement | null = null;
 
   constructor(
@@ -111,19 +113,20 @@ export class VimMode {
     this.statusButton = undefined;
   }
 
-  private showHints(): void {
+  private showHints(mode: 'click' | 'copy' = 'click'): void {
     if (!this.active || !this.hintContainer) {
       return;
     }
     this.hintsVisible = true;
     this.typedLabel = '';
-    this.hintMode = 'click';
+    this.hintMode = mode;
     this.hintContainer.replaceChildren();
-    this.hints = this.visibleClickableElements()
+    const elements = this.visibleClickableElements();
+    this.hints = elements
       .map((element, index) => {
         const badge = this.page.createElement('span');
         badge.className = 'hint';
-        const label = this.labelFor(index);
+        const label = this.labelFor(index, elements.length);
         badge.textContent = label;
         this.hintContainer?.appendChild(badge);
         return { element, label, badge };
@@ -191,13 +194,15 @@ export class VimMode {
     if (this.hintsVisible) {
       this.statusButton.textContent = this.hintMode === 'scroll'
         ? 'Vim mode · choose a scroll target · Esc to cancel'
-        : 'Vim mode · type a hint + Enter or Ctrl-C · Esc to hide';
+        : this.hintMode === 'copy'
+          ? 'Vim mode · type a hint to copy · Esc to cancel'
+          : 'Vim mode · type a hint to activate · Esc to cancel';
       return;
     }
     const targetName = this.scrollTarget
       ? this.scrollTarget.id || this.scrollTarget.tagName.toLowerCase()
       : 'page';
-    this.statusButton.textContent = `Vim mode ON · target: ${targetName} · j/k one step, u/d half a page, h/l half a page horizontally · w choose target, f links · click to turn off`;
+    this.statusButton.textContent = `Vim mode ON · target: ${targetName} · j/k one step, u/d half a page, h/l half a page horizontally · w target, f activate, y copy · click to turn off`;
   }
 
   private updateHintPositions = (): void => {
@@ -246,6 +251,11 @@ export class VimMode {
       this.showHints();
       return;
     }
+    if (this.isPlainKey(event, 'y')) {
+      event.preventDefault();
+      this.showHints('copy');
+      return;
+    }
     if (this.isPlainKey(event, 'w')) {
       event.preventDefault();
       event.stopPropagation();
@@ -281,19 +291,6 @@ export class VimMode {
       this.hideHints();
       return;
     }
-    if (this.isCopyShortcut(event)) {
-      const selected = this.selectedHint();
-      if (!selected || this.hintMode !== 'click') {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      const text = this.textToCopy(selected.element);
-      if (text) {
-        void this.browser.clipboard.writeText(text).catch(() => undefined);
-      }
-      return;
-    }
     if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
@@ -307,12 +304,21 @@ export class VimMode {
       return;
     }
     this.updateHintOpacities();
-    if (this.hintMode === 'scroll') {
-      const selected = this.selectedHint();
-      if (selected) {
+    const selected = this.selectedHint();
+    if (selected) {
+      if (this.hintMode === 'scroll') {
         this.scrollTarget = selected.element === this.page.documentElement
           ? null
           : selected.element;
+        this.hideHints();
+      } else if (this.hintMode === 'click') {
+        selected.element.click();
+        this.hideHints();
+      } else if (this.hintMode === 'copy') {
+        const text = this.textToCopy(selected.element);
+        if (text) {
+          void this.browser.clipboard.writeText(text).catch(() => undefined);
+        }
         this.hideHints();
       }
     }
@@ -325,9 +331,6 @@ export class VimMode {
   }
 
   private selectedHint(): Hint | undefined {
-    if (!this.typedLabel) {
-      return undefined;
-    }
     return this.hints.find(hint => hint.label === this.typedLabel);
   }
 
@@ -371,10 +374,6 @@ export class VimMode {
     return event.key.toLowerCase() === key && !event.ctrlKey && !event.metaKey && !event.altKey;
   }
 
-  private isCopyShortcut(event: KeyboardEvent): boolean {
-    return event.key.toLowerCase() === 'c' && event.ctrlKey && !event.metaKey && !event.altKey;
-  }
-
   private textToCopy(element: HTMLElement): string {
     const view = this.page.defaultView;
     if (view && element instanceof view.HTMLAnchorElement) {
@@ -411,17 +410,13 @@ export class VimMode {
     return scrollableVertically || scrollableHorizontally;
   }
 
-  private labelFor(index: number): string {
-    if (index < HINT_KEYS.length) {
-      return HINT_KEYS[index];
-    }
-    // Continue with bijective base-N labels so the next hint is "aa".
-    let remainder = index;
+  private labelFor(index: number, count: number): string {
+    const length = Math.max(1, Math.ceil(Math.log(count) / Math.log(HINT_KEYS.length)));
     let label = '';
-    do {
-      label = HINT_KEYS[remainder % HINT_KEYS.length] + label;
-      remainder = Math.floor(remainder / HINT_KEYS.length) - 1;
-    } while (remainder >= 0);
+    for (let position = 0; position < length; position += 1) {
+      label = HINT_KEYS[index % HINT_KEYS.length] + label;
+      index = Math.floor(index / HINT_KEYS.length);
+    }
     return label;
   }
 

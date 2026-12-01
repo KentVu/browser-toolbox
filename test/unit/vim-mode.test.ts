@@ -153,7 +153,9 @@ describe('VimMode', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
     const host = document.querySelector('html > div') as HTMLDivElement;
     const targetLabel = [...host.shadowRoot!.querySelectorAll('.hint')][26].textContent!;
-    pressHintLabel(targetLabel);
+    pressHintLabel(targetLabel.slice(0, 1));
+    expect(clicked[26]).not.toHaveBeenCalled();
+    pressHintLabel(targetLabel.slice(1));
 
     expect(clicked[0]).not.toHaveBeenCalled();
     expect(clicked[26]).toHaveBeenCalledOnce();
@@ -173,28 +175,32 @@ describe('VimMode', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true }));
     const host = document.querySelector('html > div') as HTMLDivElement;
     const targetLabel = [...host.shadowRoot!.querySelectorAll('.hint')][26].textContent!;
-    pressHintLabel(targetLabel);
+    pressHintLabel(targetLabel.slice(0, 1));
+    expect(browser.clipboard.writeText).not.toHaveBeenCalled();
+    pressHintLabel(targetLabel.slice(1));
 
     expect(browser.clipboard.writeText).toHaveBeenCalledTimes(1);
     expect(browser.clipboard.writeText).toHaveBeenCalledWith('https://example.com/26');
   });
 
   it('restores all hint badges after an invalid label key', () => {
-    document.body.appendChild(visibleElement('button'));
-    document.body.appendChild(visibleElement('button'));
+    for (let index = 0; index < 27; index += 1) {
+      document.body.appendChild(visibleElement('button'));
+    }
     const mode = new VimMode(document);
 
     mode.enable();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true }));
 
     const host = document.querySelector('html > div') as HTMLDivElement;
     const badges = [...host.shadowRoot!.querySelectorAll<HTMLElement>('.hint')];
-    expect(badges.map(badge => badge.style.opacity)).toEqual(['1', '0.35']);
+    expect(badges.slice(0, 26).every(badge => badge.style.opacity === '0.35')).toBe(true);
+    expect(badges[26].style.opacity).toBe('1');
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true }));
 
-    expect(badges.map(badge => badge.style.opacity)).toEqual(['1', '1']);
+    expect(badges.every(badge => badge.style.opacity === '1')).toBe(true);
   });
 
   it('does not copy when the copy mode has no selected hint', () => {
