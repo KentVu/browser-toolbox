@@ -3,6 +3,7 @@ import { Browser } from '@src/lib/Browser';
 
 const HINT_KEYS = 'asdfghjklqwertyuiopzxcvbnm';
 const SCROLL_STEP = 40;
+const DRAG_THRESHOLD = 4;
 const SCROLLABLE_OVERFLOW = /^(auto|scroll|overlay)$/;
 const CLICKABLE_SELECTOR = [
   'a[href]',
@@ -30,10 +31,16 @@ export class VimMode {
   private typedLabel = '';
   private host: HTMLDivElement | undefined;
   private hintContainer: HTMLDivElement | undefined;
+  private statusBar: HTMLDivElement | undefined;
+  private collapseButton: HTMLButtonElement | undefined;
   private statusButton: HTMLButtonElement | undefined;
   private hints: Hint[] = [];
   private hintMode: HintMode = 'click';
   private scrollTarget: HTMLElement | null = null;
+  private collapsed = true;
+  private hovered = false;
+  private suppressNextClick = false;
+  private dragCleanup: (() => void) | undefined;
 
   constructor(
     private readonly page: Document,
@@ -76,23 +83,55 @@ export class VimMode {
           border-radius: 4px; background: #facc15; color: #111;
           font: 700 12px/16px monospace; box-shadow: 0 1px 4px #0008;
         }
-        #status {
+        #status-bar {
           position: fixed; top: 12px; right: 12px; pointer-events: auto;
-          border: 1px solid #22d3ee; border-radius: 6px; padding: 7px 10px;
-          background: #111827; color: #cffafe; cursor: pointer;
+          display: inline-flex; align-items: center; gap: 6px;
+          border: 1px solid #22d3ee; border-radius: 6px; padding: 4px 8px;
+          background: #111827; color: #cffafe;
           font: 600 12px/16px system-ui, sans-serif; box-shadow: 0 2px 8px #0008;
+          user-select: none;
+        }
+        #drag-handle {
+          cursor: grab; color: #67e8f9; padding: 2px; line-height: 1;
+        }
+        #drag-handle:active { cursor: grabbing; }
+        #collapse, #status {
+          border: 0; background: transparent; color: inherit; font: inherit;
+          padding: 2px 4px; cursor: pointer;
         }
       </style>
       <div id="overlay">
         <div id="hints"></div>
-        <button id="status" type="button" aria-label="Disable Vim mode"></button>
+        <div id="status-bar">
+          <span id="drag-handle" aria-hidden="true">⋮⋮</span>
+          <button id="collapse" type="button" aria-expanded="false" aria-label="Expand Vim mode overlay">▸</button>
+          <button id="status" type="button" aria-label="Disable Vim mode"></button>
+        </div>
       </div>`;
     this.page.documentElement.appendChild(host);
     this.host = host;
     this.hintContainer = shadow.querySelector<HTMLDivElement>('#hints')!;
+    this.statusBar = shadow.querySelector<HTMLDivElement>('#status-bar')!;
+    this.collapseButton = shadow.querySelector<HTMLButtonElement>('#collapse')!;
     this.statusButton = shadow.querySelector<HTMLButtonElement>('#status')!;
+    this.statusBar.addEventListener('mouseenter', this.onStatusMouseEnter);
+    this.statusBar.addEventListener('mouseleave', this.onStatusMouseLeave);
+    this.statusBar.addEventListener('pointerdown', this.onStatusPointerDown);
+    this.collapseButton.addEventListener('click', event => {
+      event.stopPropagation();
+      if (this.suppressNextClick) {
+        this.suppressNextClick = false;
+        return;
+      }
+      this.collapsed = !this.collapsed;
+      this.updateStatus();
+    });
     this.statusButton.addEventListener('click', event => {
       event.stopPropagation();
+      if (this.suppressNextClick) {
+        this.suppressNextClick = false;
+        return;
+      }
       this.disable();
     });
     this.updateStatus();
@@ -104,12 +143,19 @@ export class VimMode {
     this.typedLabel = '';
     this.hints = [];
     this.scrollTarget = null;
+    this.collapsed = true;
+    this.hovered = false;
+    this.suppressNextClick = false;
+    this.dragCleanup?.();
+    this.dragCleanup = undefined;
     this.page.removeEventListener('keydown', this.onKeyDown, true);
     this.page.removeEventListener('scroll', this.updateHintPositions, true);
     this.page.defaultView?.removeEventListener('resize', this.updateHintPositions);
     this.host?.remove();
     this.host = undefined;
     this.hintContainer = undefined;
+    this.statusBar = undefined;
+    this.collapseButton = undefined;
     this.statusButton = undefined;
   }
 
@@ -191,6 +237,14 @@ export class VimMode {
     if (!this.statusButton) {
       return;
     }
+    if (this.collapseButton) {
+      this.collapseButton.setAttribute('aria-expanded', String(!this.collapsed));
+      this.collapseButton.setAttribute(
+        'aria-label',
+        this.collapsed ? 'Expand Vim mode overlay' : 'Collapse Vim mode overlay',
+      );
+      this.collapseButton.textContent = this.collapsed ? '▸' : '▾';
+    }
     if (this.hintsVisible) {
       this.statusButton.textContent = this.hintMode === 'scroll'
         ? 'Vim mode · choose a scroll target · Esc to cancel'
@@ -199,11 +253,75 @@ export class VimMode {
           : 'Vim mode · type a hint to activate · Esc to cancel';
       return;
     }
+    if (this.collapsed && !this.hovered) {
+      this.statusButton.textContent = 'Vim mode ON';
+      return;
+    }
     const targetName = this.scrollTarget
       ? this.scrollTarget.id || this.scrollTarget.tagName.toLowerCase()
       : 'page';
     this.statusButton.textContent = `Vim mode ON · target: ${targetName} · j/k one step, u/d half a page, h/l half a page horizontally · w target, f activate, y copy · click to turn off`;
   }
+
+  private onStatusMouseEnter = (): void => {
+    this.hovered = true;
+    this.updateStatus();
+  };
+
+  private onStatusMouseLeave = (): void => {
+    this.hovered = false;
+    this.updateStatus();
+  };
+
+  private onStatusPointerDown = (event: PointerEvent): void => {
+    if (!this.statusBar || (event.button !== 0 && event.button !== undefined)) {
+      return;
+    }
+    this.dragCleanup?.();
+    const statusBar = this.statusBar;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const rect = statusBar.getBoundingClientRect();
+    let dragging = false;
+
+    const onPointerMove = (moveEvent: PointerEvent): void => {
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+      if (!dragging && Math.hypot(dx, dy) >= DRAG_THRESHOLD) {
+        dragging = true;
+      }
+      if (!dragging) {
+        return;
+      }
+      const view = this.page.defaultView;
+      const maxLeft = view && view.innerWidth > 0 ? Math.max(0, view.innerWidth - rect.width) : Infinity;
+      const maxTop = view && view.innerHeight > 0 ? Math.max(0, view.innerHeight - rect.height) : Infinity;
+      const left = Math.min(Math.max(0, rect.left + dx), maxLeft);
+      const top = Math.min(Math.max(0, rect.top + dy), maxTop);
+      statusBar.style.left = `${left}px`;
+      statusBar.style.top = `${top}px`;
+      statusBar.style.right = 'auto';
+    };
+
+    const cleanup = (): void => {
+      this.page.removeEventListener('pointermove', onPointerMove, true);
+      this.page.removeEventListener('pointerup', onPointerUp, true);
+      this.page.removeEventListener('pointercancel', onPointerUp, true);
+      this.dragCleanup = undefined;
+    };
+
+    const onPointerUp = (): void => {
+      cleanup();
+      if (dragging) {
+        this.suppressNextClick = true;
+      }
+    };
+
+    this.dragCleanup = cleanup;
+    this.page.addEventListener('pointermove', onPointerMove, true);
+    this.page.addEventListener('pointerup', onPointerUp, true);
+    this.page.addEventListener('pointercancel', onPointerUp, true);
+  };
 
   private updateHintPositions = (): void => {
     for (const hint of this.hints) {
