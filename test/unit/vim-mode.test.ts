@@ -239,7 +239,7 @@ describe('VimMode', () => {
 
     expect(scrollBy).toHaveBeenCalledWith(0, 400);
     const host = document.querySelector('html > div') as HTMLDivElement;
-    expect(host.shadowRoot?.querySelector('#status')?.textContent).toContain('half a page');
+    expect(host.shadowRoot?.querySelector('#status')?.textContent).toContain('Vim mode ON');
   });
 
   it('scrolls up half a page when u is pressed with hints hidden', () => {
@@ -369,5 +369,163 @@ describe('VimMode', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true }));
 
     expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('starts collapsed and expands or collapses without disabling Vim mode', () => {
+    const mode = new VimMode(document);
+    mode.enable();
+
+    const host = document.querySelector('html > div') as HTMLDivElement;
+    const shadow = host.shadowRoot!;
+    const collapseButton = shadow.querySelector<HTMLButtonElement>('#collapse');
+    const statusButton = shadow.querySelector<HTMLButtonElement>('#status');
+
+    expect(collapseButton).not.toBeNull();
+    expect(collapseButton?.getAttribute('aria-expanded')).toBe('false');
+    expect(statusButton?.textContent).toBe('Vim mode ON');
+
+    collapseButton!.click();
+
+    expect(mode.isActive()).toBe(true);
+    expect(collapseButton?.getAttribute('aria-expanded')).toBe('true');
+    expect(statusButton?.textContent).toContain('half a page');
+
+    collapseButton!.click();
+
+    expect(mode.isActive()).toBe(true);
+    expect(collapseButton?.getAttribute('aria-expanded')).toBe('false');
+    expect(statusButton?.textContent).toBe('Vim mode ON');
+  });
+
+  it('keeps the selected scroll target when expanding a collapsed overlay', () => {
+    const scrollable = scrollableElement();
+    scrollable.id = 'feed';
+    document.body.appendChild(scrollable);
+    const mode = new VimMode(document);
+    mode.enable();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true }));
+
+    const host = document.querySelector('html > div') as HTMLDivElement;
+    const shadow = host.shadowRoot!;
+    const collapseButton = shadow.querySelector<HTMLButtonElement>('#collapse')!;
+    const statusButton = shadow.querySelector<HTMLButtonElement>('#status')!;
+
+    expect(statusButton.textContent).toBe('Vim mode ON');
+
+    collapseButton.click();
+    expect(statusButton.textContent).toContain('target: feed');
+  });
+
+  it('drags the status overlay without disabling Vim mode', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1200 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+    const mode = new VimMode(document);
+    mode.enable();
+
+    const host = document.querySelector('html > div') as HTMLDivElement;
+    const shadow = host.shadowRoot!;
+    const statusBar = shadow.querySelector<HTMLElement>('#status-bar');
+    const statusButton = shadow.querySelector<HTMLButtonElement>('#status');
+
+    expect(statusBar).not.toBeNull();
+    statusBar!.getBoundingClientRect = () => ({
+      left: 800,
+      top: 12,
+      width: 388,
+      height: 32,
+      right: 1188,
+      bottom: 44,
+      x: 800,
+      y: 12,
+      toJSON: () => ({}),
+    });
+
+    statusButton!.dispatchEvent(new PointerEvent('pointerdown', {
+      button: 0,
+      clientX: 850,
+      clientY: 20,
+      bubbles: true,
+    }));
+    document.dispatchEvent(new PointerEvent('pointermove', {
+      clientX: 650,
+      clientY: 120,
+      bubbles: true,
+    }));
+    document.dispatchEvent(new PointerEvent('pointerup', {
+      clientX: 650,
+      clientY: 120,
+      bubbles: true,
+    }));
+    statusButton!.click();
+
+    expect(mode.isActive()).toBe(true);
+    expect(statusBar!.style.left).toBe('600px');
+    expect(statusBar!.style.top).toBe('112px');
+    expect(statusBar!.style.right).toBe('auto');
+  });
+
+  it('clamps the dragged status overlay within the viewport bounds', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1000 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 600 });
+    const mode = new VimMode(document);
+    mode.enable();
+
+    const host = document.querySelector('html > div') as HTMLDivElement;
+    const shadow = host.shadowRoot!;
+    const statusBar = shadow.querySelector<HTMLElement>('#status-bar')!;
+    const dragHandle = shadow.querySelector<HTMLElement>('#drag-handle');
+
+    expect(dragHandle).not.toBeNull();
+    statusBar.getBoundingClientRect = () => ({
+      left: 700,
+      top: 12,
+      width: 288,
+      height: 32,
+      right: 988,
+      bottom: 44,
+      x: 700,
+      y: 12,
+      toJSON: () => ({}),
+    });
+
+    dragHandle!.dispatchEvent(new PointerEvent('pointerdown', {
+      button: 0,
+      clientX: 710,
+      clientY: 20,
+      bubbles: true,
+    }));
+    document.dispatchEvent(new PointerEvent('pointermove', {
+      clientX: 1200,
+      clientY: -50,
+      bubbles: true,
+    }));
+    document.dispatchEvent(new PointerEvent('pointerup', {
+      clientX: 1200,
+      clientY: -50,
+      bubbles: true,
+    }));
+
+    expect(statusBar.style.left).toBe('712px');
+    expect(statusBar.style.top).toBe('0px');
+  });
+
+  it('temporarily expands a collapsed overlay on mouse hover', () => {
+    const mode = new VimMode(document);
+    mode.enable();
+
+    const host = document.querySelector('html > div') as HTMLDivElement;
+    const shadow = host.shadowRoot!;
+    const statusBar = shadow.querySelector<HTMLElement>('#status-bar')!;
+    const statusButton = shadow.querySelector<HTMLButtonElement>('#status')!;
+
+    expect(statusButton.textContent).toBe('Vim mode ON');
+
+    statusBar.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+    expect(statusButton.textContent).toContain('half a page');
+
+    statusBar.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
+    expect(statusButton.textContent).toBe('Vim mode ON');
   });
 });
