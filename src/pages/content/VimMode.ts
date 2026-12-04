@@ -118,18 +118,14 @@ export class VimMode {
     this.statusBar.addEventListener('mouseleave', this.onStatusMouseLeave);
     this.statusBar.addEventListener('pointerdown', this.onStatusPointerDown);
     this.collapseButton.addEventListener('click', event => {
-      event.stopPropagation();
-      if (this.suppressNextClick) {
-        this.suppressNextClick = false;
+      if (this.shouldIgnoreClick(event)) {
         return;
       }
       this.collapsed = !this.collapsed;
       this.updateStatus();
     });
     this.statusButton.addEventListener('click', event => {
-      event.stopPropagation();
-      if (this.suppressNextClick) {
-        this.suppressNextClick = false;
+      if (this.shouldIgnoreClick(event)) {
         return;
       }
       this.disable();
@@ -261,6 +257,15 @@ export class VimMode {
       ? this.scrollTarget.id || this.scrollTarget.tagName.toLowerCase()
       : 'page';
     this.statusButton.textContent = `Vim mode ON · target: ${targetName} · j/k one step, u/d half a page, h/l half a page horizontally · w target, f activate, y copy · click to turn off`;
+  }
+
+  private shouldIgnoreClick(event: MouseEvent): boolean {
+    event.stopPropagation();
+    if (!this.suppressNextClick) {
+      return false;
+    }
+    this.suppressNextClick = false;
+    return true;
   }
 
   private onStatusMouseEnter = (): void => {
