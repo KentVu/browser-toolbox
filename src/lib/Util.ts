@@ -6,6 +6,31 @@ export function sortByLastAccessed(tabs: Tab[]): Tab[] {
   );
 }
 
+/**
+ * Groups tabs by hostname. Hosts are ordered by their newest tab, and tabs
+ * inside a host stay newest-first. Equal host times keep the earlier host.
+ */
+export function groupTabsByMostRecentHost(tabs: Tab[]): Tab[] {
+  const groups = new Map<string, { tabs: Tab[]; mostRecent: number; firstIndex: number }>();
+  tabs.forEach((tab, index) => {
+    const host = hostnameOf(tab.url).toLowerCase();
+    const accessed = tab.lastAccessed || 0;
+    const group = groups.get(host);
+    if (group) {
+      group.tabs.push(tab);
+      if (accessed > group.mostRecent) {
+        group.mostRecent = accessed;
+      }
+    } else {
+      groups.set(host, { tabs: [tab], mostRecent: accessed, firstIndex: index });
+    }
+  });
+
+  return [...groups.values()]
+    .sort((a, b) => b.mostRecent - a.mostRecent || a.firstIndex - b.firstIndex)
+    .flatMap(group => sortByLastAccessed(group.tabs));
+}
+
 /** Returns an absolute http(s) URL, or undefined when the text is not pasteable. */
 export function tryParseHttpUrl(text: string): string | undefined {
   const trimmed = text.trim();

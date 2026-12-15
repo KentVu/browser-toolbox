@@ -1,4 +1,4 @@
-import type { ComponentChildren } from 'preact';
+import { Fragment, type ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import { Tab } from '@src/lib/Tab';
 import { hostnameOf, urlWithoutFragment } from '@src/lib/Util';
@@ -115,6 +115,10 @@ function formatIndicator(
     return { label: `${ariaPrefix} ${value}`, text: `${icon}${value}` };
 }
 
+function hostGroupLabel(tab: Tab): string {
+    return hostnameOf(tab.url).toLowerCase() || 'no hostname';
+}
+
 function getLegendItems(badgesList: TabBadges[]) {
     return INDICATOR_LEGEND
         .filter(({ key }) => badgesList.some(badges => badges[key] !== undefined))
@@ -158,6 +162,7 @@ function TabManagement({ presenter }: TabManagementProps) {
         vimModeEnabled,
         pageIndex,
         tabListLoaded,
+        groupByHostname,
     } = presenter.useTabManagementState();
     const tabList = visibleTabs(allTabs, pageIndex);
     const pageCount = countPages(allTabs);
@@ -175,6 +180,7 @@ function TabManagement({ presenter }: TabManagementProps) {
         duplicateLabels,
     ));
     const legendItems = getLegendItems(tabBadges);
+    let previousHostLabel: string | undefined;
 
     return (
         <div className="w-full mt-2">
@@ -186,6 +192,9 @@ function TabManagement({ presenter }: TabManagementProps) {
             >
                 {tabList.map((tab: Tab, index: number) => {
                     const hostname = hostnameOf(tab.url);
+                    const hostLabel = hostGroupLabel(tab);
+                    const showHostHeader = groupByHostname && (index === 0 || hostLabel !== previousHostLabel);
+                    previousHostLabel = hostLabel;
                     const shortcut = keyMap.get(tab.id) || String((index % 26) + 1);
                     const badges = tabBadges[index];
                     const hasBadges = INDICATOR_LEGEND.some(({ key }) => badges[key] !== undefined);
@@ -194,8 +203,16 @@ function TabManagement({ presenter }: TabManagementProps) {
                     const isActiveElsewhere = badges.activeElsewhere === true;
                     const activeQuery = isSelected ? (searchQuery ?? highlightQuery) : undefined;
                     return (
+                        <Fragment key={tab.id}>
+                        {showHostHeader && (
+                            <li
+                                aria-label={`Host ${hostLabel}`}
+                                className="px-2.5 pt-1.5 text-[9px] font-semibold tracking-wide text-gray-500"
+                            >
+                                {hostLabel}
+                            </li>
+                        )}
                         <li
-                            key={tab.id}
                             onClick={() => presenter.setState({ selectedTabId: tab.id })}
                             aria-current={isCurrent ? 'true' : undefined}
                             className={`px-2.5 py-1.5 flex items-center gap-2 hover:bg-gray-700/70 cursor-pointer transition-colors group ${isSelected ? 'selected' : ''} ${isCurrent ? 'current' : ''} ${isActiveElsewhere ? 'active-elsewhere' : ''}`}
@@ -244,6 +261,7 @@ function TabManagement({ presenter }: TabManagementProps) {
                                 )}
                             </div>
                         </li>
+                        </Fragment>
                     );
                 })}
             </ul>
@@ -305,6 +323,10 @@ function TabManagement({ presenter }: TabManagementProps) {
                     <div aria-label="Toggle shortcut help">
                         <kbd className={keyLabelClass}>?</kbd> shortcuts
                     </div>
+                    <div aria-label={groupByHostname ? 'Grouped by hostname' : 'Group by hostname'}>
+                        <kbd className={keyLabelClass}>g</kbd>{' '}
+                        {groupByHostname ? 'grouped by host' : 'group by host'}
+                    </div>
                     <div aria-label={vimModeEnabled === undefined
                         ? 'Vim mode state unavailable'
                         : vimModeEnabled ? 'Turn Vim mode off' : 'Turn Vim mode on'}>
@@ -332,6 +354,11 @@ function TabManagement({ presenter }: TabManagementProps) {
                         <ul className="list-disc list-inside space-y-1 text-[9px] text-gray-400">
                             <li><kbd className={keyLabelClass}>u</kbd>: Up 1 level to Home</li>
                             <li><kbd className={keyLabelClass}>/</kbd>: Enter search mode</li>
+                            <li>
+                                <kbd className={keyLabelClass}>g</kbd>
+                                {': '}
+                                <span>Group tabs by hostname, most recent host first</span>
+                            </li>
                             <li><kbd className={keyLabelClass}>n</kbd>: Jump to next search match</li>
                             <li><kbd className={keyLabelClass}>j</kbd>/<kbd className={keyLabelClass}>k</kbd> or <kbd className={keyLabelClass}>↓</kbd>/<kbd className={keyLabelClass}>↑</kbd>: Move selection down/up (pages at edges)</li>
                             <li><kbd className={keyLabelClass}>J</kbd>/<kbd className={keyLabelClass}>PageDown</kbd> / <kbd className={keyLabelClass}>K</kbd>/<kbd className={keyLabelClass}>PageUp</kbd>: Jump to last/first item (change page at edge)</li>
