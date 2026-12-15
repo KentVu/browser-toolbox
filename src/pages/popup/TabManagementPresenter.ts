@@ -2,7 +2,7 @@ import type { BrowserApi } from '@src/lib/Browser';
 import { ChromeApi, type MoveTabDirection } from '@src/lib/Chrome';
 import { PAGE_SIZE, shortcutKeys } from '@src/lib/constants';
 import type { Tab } from '@src/lib/Tab';
-import { hostnameOf, tryParseHttpUrl } from '@src/lib/Util';
+import { groupTabsByMostRecentHost, hostnameOf, sortByLastAccessed, tryParseHttpUrl } from '@src/lib/Util';
 import { useEffect, useState } from 'preact/hooks';
 
 export const PASTE_URL_ERROR = 'Not a URL to paste!';
@@ -38,6 +38,7 @@ export type ShortcutAction =
   | 'jumpToLastTab'
   | 'jumpToFirstTab'
   | 'toggleVimMode'
+  | 'toggleHostnameGrouping'
   | 'moveSelectionDown'
   | 'moveSelectionUp';
 
@@ -65,6 +66,7 @@ const shortcutActionByKey: Record<string, ShortcutAction> = {
   'ctrl+c': 'copySelectedTabUrl',
   'ctrl+v': 'pasteUrlIntoSelectedTab',
   v: 'toggleVimMode',
+  g: 'toggleHostnameGrouping',
   J: 'jumpToLastTab',
   pagedown: 'jumpToLastTab',
   K: 'jumpToFirstTab',
@@ -99,6 +101,8 @@ export class TabManagementState {
   vimModeEnabled: boolean | undefined;
   /** False until the first tab-list fetch finishes, so the empty state does not flash. */
   tabListLoaded = false;
+  /** When set, tabs are grouped by hostname instead of a single recency list. */
+  groupByHostname = false;
 }
 
 type KeyResult = 'handled' | 'fallthrough';
@@ -118,6 +122,7 @@ interface PopupKeyHost {
   changePage(delta: number): void;
   moveSelection(delta: number): void;
   jumpToPageEdgeOrChangePage(edge: 'first' | 'last'): void;
+  toggleHostnameGrouping(): void;
   readonly chrome: ChromeApi;
   readonly browser: BrowserApi;
 }
@@ -341,6 +346,8 @@ class BrowseKeyMode implements PopupKeyMode {
         return this.jumpToEdge('first');
       case 'toggleVimMode':
         return this.toggleVimMode();
+      case 'toggleHostnameGrouping':
+        return this.toggleHostnameGrouping();
       case 'moveSelectionDown':
         return this.moveSelection(1);
       case 'moveSelectionUp':
@@ -507,6 +514,11 @@ class BrowseKeyMode implements PopupKeyMode {
     this.host.moveSelection(delta);
     return 'handled';
   }
+
+  private toggleHostnameGrouping(): KeyResult {
+    this.host.toggleHostnameGrouping();
+    return 'handled';
+  }
 }
 
 /**
@@ -538,6 +550,7 @@ export class TabManagementPresenter {
       changePage: delta => this.changePage(delta),
       moveSelection: delta => this.moveSelection(delta),
       jumpToPageEdgeOrChangePage: edge => this.jumpToPageEdgeOrChangePage(edge),
+      toggleHostnameGrouping: () => this.toggleHostnameGrouping(),
       chrome: this.chrome,
       browser: this.browser,
     };
@@ -639,20 +652,23 @@ export class TabManagementPresenter {
    * the cached snapshot shown while that fetch is in flight.
    */
   private applyTabList(
-    tabs: Tab[],
+    tabsByLastAccessed: Tab[],
     currentTab: Tab | undefined,
     options?: { preservePage?: boolean; lastSearchQuery?: string },
   ): void {
-    const maxPage = pageCount(tabs) - 1;
+    const orderedTabs = this.s().groupByHostname
+      ? groupTabsByMostRecentHost(tabsByLastAccessed)
+      : tabsByLastAccessed;
+    const maxPage = pageCount(orderedTabs) - 1;
     const pageIndex = options?.preservePage
       ? Math.min(this.s().pageIndex, maxPage)
       : 0;
-    // Prefer the tab visited before the current one (second most recently accessed).
-    const previousTab = tabs.find(tab => tab.id !== currentTab?.id) ?? currentTab;
+    // Previously visited tab comes from recency order, not the grouped order.
+    const previousTab = tabsByLastAccessed.find(tab => tab.id !== currentTab?.id) ?? currentTab;
     this.setState({
-      tabList: tabs,
+      tabList: orderedTabs,
       pageIndex,
-      tabKeyMap: genTabKeyMap(visibleTabs(tabs, pageIndex).map(tab => tab.id)),
+      tabKeyMap: genTabKeyMap(visibleTabs(orderedTabs, pageIndex).map(tab => tab.id)),
       selectedTabId: previousTab?.id,
       currentTabId: currentTab?.id,
       currentWindowId: currentTab?.windowId,
@@ -769,6 +785,24 @@ export class TabManagementPresenter {
     }
 
     this.changePage(edge === 'first' ? -1 : 1);
+  }
+
+  toggleHostnameGrouping(): void {
+    const s = this.s();
+    const groupByHostname = !s.groupByHostname;
+    const tabList = groupByHostname
+      ? groupTabsByMostRecentHost(s.tabList)
+      : sortByLastAccessed(s.tabList);
+    const selectedIndex = s.selectedTabId === undefined
+      ? -1
+      : tabList.findIndex(tab => tab.id === s.selectedTabId);
+    const pageIndex = selectedIndex >= 0 ? Math.floor(selectedIndex / PAGE_SIZE) : s.pageIndex;
+    this.setState({
+      groupByHostname,
+      tabList,
+      pageIndex,
+      tabKeyMap: genTabKeyMap(visibleTabs(tabList, pageIndex).map(tab => tab.id)),
+    });
   }
 
   changePage(delta: number): void {

@@ -78,6 +78,7 @@ The tab list lives in [src/pages/popup/TabManagement.tsx](src/pages/popup/TabMan
 
 ## Popup navigation
 
+- `g` on Tab Management toggles hostname grouping. Hosts are ordered by their newest tab; `g` is reserved and is not in `shortcutKeys`. Search mode still types `g` into the query.
 - The popup opens in the persisted default mode (`defaultMode` in local extension storage), falling back to Tab Management. The in-popup Settings screen edits this preference.
 - Settings also stores `startInSearchMode`. When it is enabled, opening Tab Management starts in search mode with an empty query. If that preference loads late, search starts only while Tab Management is still the current page. Escape leaves search mode until Tab Management is opened again.
 - Home lists available destinations: `1` for Tab Management and `2` for Settings. `u` returns from either destination to Home; it is reserved from tab-selection shortcuts. In search mode, `u` remains query text.

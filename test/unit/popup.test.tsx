@@ -26,6 +26,7 @@ describe('Popup shortcut actions', () => {
     expect(resolveShortcutAction('alt+[')).toBe('moveSelectedBesideActiveLeft');
     expect(resolveShortcutAction('shift+enter')).toBe('activateSelectedTabWithoutFocus');
     expect(resolveShortcutAction('Enter')).toBeUndefined();
+    expect(resolveShortcutAction('g')).toBe('toggleHostnameGrouping');
   });
 
   it('allows n to select its assigned tab when there is no saved search', async () => {
@@ -210,6 +211,121 @@ describe('Popup', () => {
       const state = presenter.tabManagementPresenter.s();
       await expectTabItem(items[0], 'game', 'game.example.com', state.tabKeyMap.get(tabList[1].id)!, tabList[1].icon);
       await expectTabItem(items[1], 'Docs', 'docs.example.com', state.tabKeyMap.get(tabList[0].id)!, tabList[0].icon);
+    });
+
+    describe('hostname grouping', () => {
+      const docsNew: Tab = { id: 3, title: 'Docs new', url: 'https://docs.example.com/new', lastAccessed: 40 };
+      const docsOld: Tab = { id: 1, title: 'Docs old', url: 'https://Docs.Example.com/old', lastAccessed: 10 };
+      const news: Tab = { id: 2, title: 'News', url: 'https://news.example.com/', lastAccessed: 30 };
+      const newsOld: Tab = { id: 4, title: 'News old', url: 'https://news.example.com/old', lastAccessed: 20 };
+      const wwwDocs: Tab = { id: 6, title: 'WWW docs', url: 'https://www.docs.example.com/', lastAccessed: 15 };
+      const blank: Tab = { id: 5, title: 'Blank', url: 'about:blank', lastAccessed: 5 };
+      const groupedTabs = [docsNew, news, newsOld, wwwDocs, docsOld, blank];
+
+      function tabTitles(): string[] {
+        return (screen.getAllByRole('listitem') as HTMLLIElement[])
+          .filter(item => !item.getAttribute('aria-label')?.startsWith('Host '))
+          .map(item => item.querySelector('.text-xs')?.textContent ?? '');
+      }
+
+      it('suggests g to group tabs by hostname, most recent host first', async () => {
+        setup(groupedTabs, docsNew);
+
+        await renderAndWaitForTitle(presenter, 'Docs new');
+
+        const hint = screen.getByLabelText('Group by hostname');
+        expect(within(hint).getByText('g')).toBeTruthy();
+        expect(hint.textContent).toContain('group by host');
+        expect([...presenter.tabManagementPresenter.s().tabKeyMap.values()]).not.toContain('g');
+
+        const selectedTabId = presenter.tabManagementPresenter.s().selectedTabId;
+        fireEvent.keyDown(document, { key: 'g' });
+
+        expect(presenter.tabManagementPresenter.s().groupByHostname).toBe(true);
+        expect(presenter.tabManagementPresenter.s().selectedTabId).toBe(selectedTabId);
+        expect(presenter.tabManagementPresenter.s().tabList.map(tab => tab.id)).toEqual([3, 1, 2, 4, 6, 5]);
+        expect(tabTitles()).toEqual(['Docs new', 'Docs old', 'News', 'News old', 'WWW docs', 'Blank']);
+        expect(screen.getAllByRole('listitem', { name: /^Host / }).map(item => item.textContent)).toEqual([
+          'docs.example.com',
+          'news.example.com',
+          'www.docs.example.com',
+          'no hostname',
+        ]);
+        expect(screen.getByLabelText('Grouped by hostname').textContent).toContain('g');
+        expect(chrome.closePopup).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(document, { key: '?', shiftKey: true });
+        const helpItem = within(await screen.findByRole('dialog', { name: 'Shortcut help' }))
+          .getByText(/Group tabs by hostname, most recent host first/)
+          .closest('li')!;
+        expect(within(helpItem).getByText('g')).toBeTruthy();
+
+        fireEvent.keyDown(document, { key: 'g' });
+
+        expect(presenter.tabManagementPresenter.s().groupByHostname).toBe(false);
+        expect(presenter.tabManagementPresenter.s().tabList.map(tab => tab.id)).toEqual([3, 2, 4, 6, 1, 5]);
+        expect(screen.queryByRole('listitem', { name: /^Host / })).toBeNull();
+        expect(screen.getByLabelText('Group by hostname')).toBeTruthy();
+      });
+
+      it('keeps hostname grouping when the tab list is refreshed', async () => {
+        setup(groupedTabs, docsNew);
+        await renderAndWaitForTitle(presenter, 'Docs new');
+
+        fireEvent.keyDown(document, { key: 'g' });
+        await presenter.tabManagementPresenter.fetchTabList({ preservePage: true });
+
+        expect(presenter.tabManagementPresenter.s().groupByHostname).toBe(true);
+        expect(presenter.tabManagementPresenter.s().tabList.map(tab => tab.id)).toEqual([3, 1, 2, 4, 6, 5]);
+      });
+
+      it('follows the selected tab onto its new page when grouping moves it', async () => {
+        const bigTabs: Tab[] = [
+          { id: 1, title: 'Big 1', url: 'https://big.example/1', lastAccessed: 200 },
+          ...Array.from({ length: 10 }, (_, index) => ({
+            id: index + 2,
+            title: `Big ${index + 2}`,
+            url: `https://big.example/${index + 2}`,
+            lastAccessed: 80 - index,
+          })),
+        ];
+        const late: Tab = { id: 100, title: 'Late', url: 'https://late.example/', lastAccessed: 99 };
+        setup([late, ...bigTabs], bigTabs[0]);
+
+        await renderAndWaitForTitle(presenter, 'Big 1');
+        expect(presenter.tabManagementPresenter.s().selectedTabId).toBe(late.id);
+        expect(presenter.tabManagementPresenter.s().pageIndex).toBe(0);
+
+        fireEvent.keyDown(document, { key: 'g' });
+
+        expect(presenter.tabManagementPresenter.s().selectedTabId).toBe(late.id);
+        expect(presenter.tabManagementPresenter.s().pageIndex).toBe(1);
+        expect(await screen.findByText('Late')).toBeTruthy();
+        expect(screen.queryByText('Big 1')).toBeNull();
+        expect(screen.getByRole('listitem', { name: 'Host late.example' })).toBeTruthy();
+
+        fireEvent.keyDown(document, { key: 'g' });
+
+        expect(presenter.tabManagementPresenter.s().groupByHostname).toBe(false);
+        expect(presenter.tabManagementPresenter.s().pageIndex).toBe(0);
+        expect(await screen.findByText('Big 1')).toBeTruthy();
+        expect(screen.getByText('Late')).toBeTruthy();
+      });
+
+      it('repeats the hostname header when a group continues on the next page', async () => {
+        const tabs = makeTabs(PAGE_SIZE + 1);
+        setup(tabs, tabs[0]);
+
+        await renderAndWaitForTitle(presenter, 'Tab 1');
+        fireEvent.keyDown(document, { key: 'g' });
+
+        expect(screen.getByRole('listitem', { name: 'Host example.com' })).toBeTruthy();
+
+        fireEvent.keyDown(document, { key: '.' });
+
+        expect(await screen.findByText('Tab 11')).toBeTruthy();
+        expect(screen.getByRole('listitem', { name: 'Host example.com' })).toBeTruthy();
+      });
     });
 
     it('displays a link icon and split view ID next to the hostname', async () => {
