@@ -6,14 +6,29 @@ export function sortByLastAccessed(tabs: Tab[]): Tab[] {
   );
 }
 
+type HostGroup = {
+  tabs: Tab[];
+  mostRecent: number;
+  firstIndex: number;
+};
+
+/** Newest host first. Equal times keep the host that appeared earlier. */
+function compareHostGroups(a: HostGroup, b: HostGroup): number {
+  const byNewest = b.mostRecent - a.mostRecent;
+  if (byNewest !== 0) {
+    return byNewest;
+  }
+  return a.firstIndex - b.firstIndex;
+}
+
 /**
  * Groups tabs by hostname. Hosts are ordered by their newest tab, and tabs
- * inside a host stay newest-first. Equal host times keep the earlier host.
+ * inside a host stay newest-first.
  */
 export function groupTabsByMostRecentHost(tabs: Tab[]): Tab[] {
-  const groups = new Map<string, { tabs: Tab[]; mostRecent: number; firstIndex: number }>();
+  const groups = new Map<string, HostGroup>();
   tabs.forEach((tab, index) => {
-    const host = hostnameOf(tab.url).toLowerCase();
+    const host = hostGroupKey(tab.url);
     const accessed = tab.lastAccessed || 0;
     const group = groups.get(host);
     if (group) {
@@ -27,7 +42,7 @@ export function groupTabsByMostRecentHost(tabs: Tab[]): Tab[] {
   });
 
   return [...groups.values()]
-    .sort((a, b) => b.mostRecent - a.mostRecent || a.firstIndex - b.firstIndex)
+    .sort(compareHostGroups)
     .flatMap(group => sortByLastAccessed(group.tabs));
 }
 
@@ -70,4 +85,9 @@ export function hostnameOf(url: string | undefined): string {
   } catch {
     return '';
   }
+}
+
+/** Lowercased hostname used to group tabs. Empty when the URL has no hostname. */
+export function hostGroupKey(url: string | undefined): string {
+  return hostnameOf(url).toLowerCase();
 }

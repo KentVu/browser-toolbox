@@ -50,6 +50,7 @@ _(items moved to Features (Behaviour) / Search enhancements below)_
 
 ### Completed (historical)
 - [x] Tab should be sorted most recent tab first.
+- [x] `g` groups tabs by hostname, most recent host first. `g` is not a tab-selection key.
 - [x] Pagination.
 - [x] j/k for moving up/down the tab list.
 - [x] Search using `/` key.

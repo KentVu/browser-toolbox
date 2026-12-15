@@ -1,7 +1,7 @@
 import { Fragment, type ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import { Tab } from '@src/lib/Tab';
-import { hostnameOf, urlWithoutFragment } from '@src/lib/Util';
+import { hostGroupKey, hostnameOf, urlWithoutFragment } from '@src/lib/Util';
 import {
     findTabMatch,
     pageCount as countPages,
@@ -116,7 +116,7 @@ function formatIndicator(
 }
 
 function hostGroupLabel(tab: Tab): string {
-    return hostnameOf(tab.url).toLowerCase() || 'no hostname';
+    return hostGroupKey(tab.url) || 'no hostname';
 }
 
 function getLegendItems(badgesList: TabBadges[]) {
@@ -180,7 +180,6 @@ function TabManagement({ presenter }: TabManagementProps) {
         duplicateLabels,
     ));
     const legendItems = getLegendItems(tabBadges);
-    let previousHostLabel: string | undefined;
 
     return (
         <div className="w-full mt-2">
@@ -193,8 +192,10 @@ function TabManagement({ presenter }: TabManagementProps) {
                 {tabList.map((tab: Tab, index: number) => {
                     const hostname = hostnameOf(tab.url);
                     const hostLabel = hostGroupLabel(tab);
-                    const showHostHeader = groupByHostname && (index === 0 || hostLabel !== previousHostLabel);
-                    previousHostLabel = hostLabel;
+                    const previousTab = tabList[index - 1];
+                    const showHostHeader = groupByHostname && (
+                        previousTab === undefined || hostGroupLabel(previousTab) !== hostLabel
+                    );
                     const shortcut = keyMap.get(tab.id) || String((index % 26) + 1);
                     const badges = tabBadges[index];
                     const hasBadges = INDICATOR_LEGEND.some(({ key }) => badges[key] !== undefined);
@@ -204,63 +205,63 @@ function TabManagement({ presenter }: TabManagementProps) {
                     const activeQuery = isSelected ? (searchQuery ?? highlightQuery) : undefined;
                     return (
                         <Fragment key={tab.id}>
-                        {showHostHeader && (
-                            <li
-                                aria-label={`Host ${hostLabel}`}
-                                className="px-2.5 pt-1.5 text-[9px] font-semibold tracking-wide text-gray-500"
-                            >
-                                {hostLabel}
-                            </li>
-                        )}
-                        <li
-                            onClick={() => presenter.setState({ selectedTabId: tab.id })}
-                            aria-current={isCurrent ? 'true' : undefined}
-                            className={`px-2.5 py-1.5 flex items-center gap-2 hover:bg-gray-700/70 cursor-pointer transition-colors group ${isSelected ? 'selected' : ''} ${isCurrent ? 'current' : ''} ${isActiveElsewhere ? 'active-elsewhere' : ''}`}
-                        >
-                            {tab.icon ? (
-                                <img
-                                    src={tab.icon}
-                                    alt=""
-                                    className="w-3.5 h-3.5 rounded-sm object-cover flex-shrink-0 ring-1 ring-gray-600/50"
-                                />
-                            ) : (
-                                <div className="w-3.5 h-3.5 rounded-sm bg-gradient-to-br from-gray-500 to-gray-600 flex-shrink-0 ring-1 ring-gray-600/50" />
+                            {showHostHeader && (
+                                <li
+                                    aria-label={`Host ${hostLabel}`}
+                                    className="px-2.5 pt-1.5 text-[9px] font-semibold tracking-wide text-gray-500"
+                                >
+                                    {hostLabel}
+                                </li>
                             )}
-                            <div className="min-w-0 flex-1">
-                                <div className="flex items-baseline gap-1.5">
-                                    <div className="text-xs text-gray-100 truncate flex-1 group-hover:text-blue-300 transition-colors">
-                                        {renderHighlightedText(
-                                            tab.title || 'Untitled',
-                                            activeQuery,
-                                        )}
-                                    </div>
-                                    <kbd className={`${keyLabelClass} text-[9px] tracking-tight shrink-0`}>
-                                        {shortcut}
-                                    </kbd>
-                                </div>
-                                {(hostname || hasBadges) && (
-                                    <div className="text-[9px] text-gray-500 truncate leading-none mt-px">
-                                        {hostname && <span>{renderHighlightedText(hostname, activeQuery)}</span>}
-                                        {INDICATOR_LEGEND.map(({ key, icon, ariaPrefix, className }) => {
-                                            const value = badges[key];
-                                            if (value === undefined) {
-                                                return null;
-                                            }
-                                            const indicator = formatIndicator(ariaPrefix, icon, value);
-                                            return (
-                                                <span
-                                                    key={key}
-                                                    className={`ml-1 ${className}`}
-                                                    aria-label={indicator.label}
-                                                >
-                                                    {indicator.text}
-                                                </span>
-                                            );
-                                        })}
-                                    </div>
+                            <li
+                                onClick={() => presenter.setState({ selectedTabId: tab.id })}
+                                aria-current={isCurrent ? 'true' : undefined}
+                                className={`px-2.5 py-1.5 flex items-center gap-2 hover:bg-gray-700/70 cursor-pointer transition-colors group ${isSelected ? 'selected' : ''} ${isCurrent ? 'current' : ''} ${isActiveElsewhere ? 'active-elsewhere' : ''}`}
+                            >
+                                {tab.icon ? (
+                                    <img
+                                        src={tab.icon}
+                                        alt=""
+                                        className="w-3.5 h-3.5 rounded-sm object-cover flex-shrink-0 ring-1 ring-gray-600/50"
+                                    />
+                                ) : (
+                                    <div className="w-3.5 h-3.5 rounded-sm bg-gradient-to-br from-gray-500 to-gray-600 flex-shrink-0 ring-1 ring-gray-600/50" />
                                 )}
-                            </div>
-                        </li>
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-baseline gap-1.5">
+                                        <div className="text-xs text-gray-100 truncate flex-1 group-hover:text-blue-300 transition-colors">
+                                            {renderHighlightedText(
+                                                tab.title || 'Untitled',
+                                                activeQuery,
+                                            )}
+                                        </div>
+                                        <kbd className={`${keyLabelClass} text-[9px] tracking-tight shrink-0`}>
+                                            {shortcut}
+                                        </kbd>
+                                    </div>
+                                    {(hostname || hasBadges) && (
+                                        <div className="text-[9px] text-gray-500 truncate leading-none mt-px">
+                                            {hostname && <span>{renderHighlightedText(hostname, activeQuery)}</span>}
+                                            {INDICATOR_LEGEND.map(({ key, icon, ariaPrefix, className }) => {
+                                                const value = badges[key];
+                                                if (value === undefined) {
+                                                    return null;
+                                                }
+                                                const indicator = formatIndicator(ariaPrefix, icon, value);
+                                                return (
+                                                    <span
+                                                        key={key}
+                                                        className={`ml-1 ${className}`}
+                                                        aria-label={indicator.label}
+                                                    >
+                                                        {indicator.text}
+                                                    </span>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            </li>
                         </Fragment>
                     );
                 })}
@@ -354,11 +355,7 @@ function TabManagement({ presenter }: TabManagementProps) {
                         <ul className="list-disc list-inside space-y-1 text-[9px] text-gray-400">
                             <li><kbd className={keyLabelClass}>u</kbd>: Up 1 level to Home</li>
                             <li><kbd className={keyLabelClass}>/</kbd>: Enter search mode</li>
-                            <li>
-                                <kbd className={keyLabelClass}>g</kbd>
-                                {': '}
-                                <span>Group tabs by hostname, most recent host first</span>
-                            </li>
+                            <li><kbd className={keyLabelClass}>g</kbd>: Group tabs by hostname, most recent host first</li>
                             <li><kbd className={keyLabelClass}>n</kbd>: Jump to next search match</li>
                             <li><kbd className={keyLabelClass}>j</kbd>/<kbd className={keyLabelClass}>k</kbd> or <kbd className={keyLabelClass}>↓</kbd>/<kbd className={keyLabelClass}>↑</kbd>: Move selection down/up (pages at edges)</li>
                             <li><kbd className={keyLabelClass}>J</kbd>/<kbd className={keyLabelClass}>PageDown</kbd> / <kbd className={keyLabelClass}>K</kbd>/<kbd className={keyLabelClass}>PageUp</kbd>: Jump to last/first item (change page at edge)</li>

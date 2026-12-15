@@ -15,6 +15,7 @@ Keyboard-heavy users, vim users. Aiding web browsing by maximizing keyboard usag
 ## Tab list
 
 - Shows open tabs from **all windows**, sorted by **most recently accessed** first
+- `g` groups that list by hostname. Hosts are ordered by their newest tab, and tabs inside a host stay newest-first. A hostname heading is repeated when its group continues on the next page. Press `g` again to return to the single recency list.
 - On open, selects the **previously visited** tab (not the current one)
 - Each visible row shows:
   - Favicon (or a placeholder)
@@ -45,6 +46,7 @@ Keyboard-heavy users, vim users. Aiding web browsing by maximizing keyboard usag
 | Key | Action |
 |---|---|
 | Letter shortcut (`a`, `s`, `d`, …) | Select the tab in that slot on the current page |
+| `g` | Group tabs by hostname, most recent host first. Press again to ungroup |
 | `/` | Enter search mode |
 | letters (in search mode) | Append to the search query |
 | `Backspace` (in search mode) | Delete last query character; exit search when the query is empty |

@@ -652,21 +652,23 @@ export class TabManagementPresenter {
    * the cached snapshot shown while that fetch is in flight.
    */
   private applyTabList(
-    tabs: Tab[],
+    tabsByLastAccessed: Tab[],
     currentTab: Tab | undefined,
     options?: { preservePage?: boolean; lastSearchQuery?: string },
   ): void {
-    const tabList = this.s().groupByHostname ? groupTabsByMostRecentHost(tabs) : tabs;
-    const maxPage = pageCount(tabList) - 1;
+    const orderedTabs = this.s().groupByHostname
+      ? groupTabsByMostRecentHost(tabsByLastAccessed)
+      : tabsByLastAccessed;
+    const maxPage = pageCount(orderedTabs) - 1;
     const pageIndex = options?.preservePage
       ? Math.min(this.s().pageIndex, maxPage)
       : 0;
-    // Prefer the tab visited before the current one (second most recently accessed).
-    const previousTab = tabs.find(tab => tab.id !== currentTab?.id) ?? currentTab;
+    // Previously visited tab comes from recency order, not the grouped order.
+    const previousTab = tabsByLastAccessed.find(tab => tab.id !== currentTab?.id) ?? currentTab;
     this.setState({
-      tabList,
+      tabList: orderedTabs,
       pageIndex,
-      tabKeyMap: genTabKeyMap(visibleTabs(tabList, pageIndex).map(tab => tab.id)),
+      tabKeyMap: genTabKeyMap(visibleTabs(orderedTabs, pageIndex).map(tab => tab.id)),
       selectedTabId: previousTab?.id,
       currentTabId: currentTab?.id,
       currentWindowId: currentTab?.windowId,

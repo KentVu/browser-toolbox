@@ -256,7 +256,7 @@ describe('Popup', () => {
 
         fireEvent.keyDown(document, { key: '?', shiftKey: true });
         const helpItem = within(await screen.findByRole('dialog', { name: 'Shortcut help' }))
-          .getByText('Group tabs by hostname, most recent host first')
+          .getByText(/Group tabs by hostname, most recent host first/)
           .closest('li')!;
         expect(within(helpItem).getByText('g')).toBeTruthy();
 
