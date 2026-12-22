@@ -32,6 +32,7 @@ export class VimMode {
   private host: HTMLDivElement | undefined;
   private hintContainer: HTMLDivElement | undefined;
   private statusBar: HTMLDivElement | undefined;
+  private dragHandle: HTMLElement | undefined;
   private collapseButton: HTMLButtonElement | undefined;
   private statusButton: HTMLButtonElement | undefined;
   private hints: Hint[] = [];
@@ -104,7 +105,7 @@ export class VimMode {
         <div id="hints"></div>
         <div id="status-bar">
           <span id="drag-handle" aria-hidden="true">⋮⋮</span>
-          <button id="collapse" type="button" aria-expanded="false" aria-label="Expand Vim mode overlay">▸</button>
+          <button id="collapse" type="button" aria-expanded="false" aria-label="Expand instructions">▸</button>
           <button id="status" type="button" aria-label="Disable Vim mode"></button>
         </div>
       </div>`;
@@ -112,6 +113,7 @@ export class VimMode {
     this.host = host;
     this.hintContainer = shadow.querySelector<HTMLDivElement>('#hints')!;
     this.statusBar = shadow.querySelector<HTMLDivElement>('#status-bar')!;
+    this.dragHandle = shadow.querySelector<HTMLElement>('#drag-handle')!;
     this.collapseButton = shadow.querySelector<HTMLButtonElement>('#collapse')!;
     this.statusButton = shadow.querySelector<HTMLButtonElement>('#status')!;
     this.statusBar.addEventListener('mouseenter', this.onStatusMouseEnter);
@@ -121,8 +123,7 @@ export class VimMode {
       if (this.shouldIgnoreClick(event)) {
         return;
       }
-      this.collapsed = !this.collapsed;
-      this.updateStatus();
+      this.toggleInstructions();
     });
     this.statusButton.addEventListener('click', event => {
       if (this.shouldIgnoreClick(event)) {
@@ -151,6 +152,7 @@ export class VimMode {
     this.host = undefined;
     this.hintContainer = undefined;
     this.statusBar = undefined;
+    this.dragHandle = undefined;
     this.collapseButton = undefined;
     this.statusButton = undefined;
   }
@@ -237,7 +239,7 @@ export class VimMode {
       this.collapseButton.setAttribute('aria-expanded', String(!this.collapsed));
       this.collapseButton.setAttribute(
         'aria-label',
-        this.collapsed ? 'Expand Vim mode overlay' : 'Collapse Vim mode overlay',
+        this.collapsed ? 'Expand instructions' : 'Collapse instructions',
       );
       this.collapseButton.textContent = this.collapsed ? '▸' : '▾';
     }
@@ -256,7 +258,12 @@ export class VimMode {
     const targetName = this.scrollTarget
       ? this.scrollTarget.id || this.scrollTarget.tagName.toLowerCase()
       : 'page';
-    this.statusButton.textContent = `Vim mode ON · target: ${targetName} · j/k one step, u/d half a page, h/l half a page horizontally · w target, f activate, y copy · click to turn off`;
+    this.statusButton.textContent = `Vim mode ON · target: ${targetName} · j/k one step, u/d half a page, h/l half a page horizontally · w target, f activate, y copy · ? toggles instructions · click to turn off`;
+  }
+
+  private toggleInstructions(): void {
+    this.collapsed = !this.collapsed;
+    this.updateStatus();
   }
 
   private shouldIgnoreClick(event: MouseEvent): boolean {
@@ -281,6 +288,10 @@ export class VimMode {
   private onStatusPointerDown = (event: PointerEvent): void => {
     if (!this.statusBar || (event.button !== 0 && event.button !== undefined)) {
       return;
+    }
+    if (event.target === this.dragHandle) {
+      this.hovered = false;
+      this.updateStatus();
     }
     this.dragCleanup?.();
     const statusBar = this.statusBar;
@@ -359,6 +370,12 @@ export class VimMode {
       return;
     }
     if (this.isEditable(event.target)) {
+      return;
+    }
+    if (this.isPlainKey(event, '?')) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.toggleInstructions();
       return;
     }
     if (this.hintsVisible) {

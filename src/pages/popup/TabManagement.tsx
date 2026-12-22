@@ -158,7 +158,7 @@ function TabManagement({ presenter }: TabManagementProps) {
         searchQuery,
         lastSearchQuery,
         highlightQuery,
-        showHelp,
+        showInstructions,
         vimModeEnabled,
         pageIndex,
         tabListLoaded,
@@ -321,8 +321,8 @@ function TabManagement({ presenter }: TabManagementProps) {
                     <div aria-label="Up one level">
                         <kbd className={keyLabelClass}>u</kbd> Up 1 level
                     </div>
-                    <div aria-label="Toggle shortcut help">
-                        <kbd className={keyLabelClass}>?</kbd> shortcuts
+                    <div aria-label="Toggle instructions">
+                        <kbd className={keyLabelClass}>?</kbd> instructions
                     </div>
                     <div aria-label={groupByHostname ? 'Grouped by hostname' : 'Group by hostname'}>
                         <kbd className={keyLabelClass}>g</kbd>{' '}
@@ -338,10 +338,10 @@ function TabManagement({ presenter }: TabManagementProps) {
                     </div>
                 </div>
             </div>
-            {showHelp && (
+            {showInstructions && (
                 <div
                     role="dialog"
-                    aria-label="Shortcut help"
+                    aria-label="Instructions"
                     className="fixed inset-0 z-50 flex items-end justify-center p-2"
                 >
                     <div className="absolute inset-0 bg-black/70" aria-hidden="true" />

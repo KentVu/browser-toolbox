@@ -34,8 +34,8 @@ export default function Popup({ presenter }: PopupProps) {
         key = pressed;
       }
       if (page === 'tabManagement') {
-        const { showHelp, searchQuery } = presenter.tabManagementPresenter.s();
-        if (pressed === 'escape' && (showHelp || searchQuery !== undefined)) {
+        const { showInstructions, searchQuery } = presenter.tabManagementPresenter.s();
+        if (pressed === 'escape' && (showInstructions || searchQuery !== undefined)) {
           event.preventDefault();
         }
         const keysNeedingPreventDefault = new Set([

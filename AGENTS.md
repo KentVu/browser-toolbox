@@ -84,6 +84,15 @@ The tab list lives in [src/pages/popup/TabManagement.tsx](src/pages/popup/TabMan
 - Home lists available destinations: `1` for Tab Management and `2` for Settings. `u` returns from either destination to Home; it is reserved from tab-selection shortcuts. In search mode, `u` remains query text.
 - Keep routing in [src/pages/popup/PopupPresenter.ts](src/pages/popup/PopupPresenter.ts); keep tab behavior in [src/pages/popup/TabManagementPresenter.ts](src/pages/popup/TabManagementPresenter.ts) and preference behavior in [src/pages/popup/SettingsPresenter.ts](src/pages/popup/SettingsPresenter.ts).
 
+## Terms
+
+Use these names. Do not call the `?` panel a shortcut help, a help box, or an information box.
+
+- **Instructions**: the action list opened with `?`. In the popup it is the dialog in [src/pages/popup/TabManagement.tsx](src/pages/popup/TabManagement.tsx) (`showInstructions`, `toggleInstructions`). In Vim mode it is the expanded status text in [src/pages/content/VimMode.ts](src/pages/content/VimMode.ts). Collapsed Vim mode still reads `Vim mode ON`.
+- **Legend**: the popup footer for indicator icons (`INDICATOR_LEGEND`). Not the instructions.
+- **Search shortcuts**: the inline keys shown only while a search query is open. Not the instructions.
+- **Overlay**: the Vim mode status widget that contains the instructions.
+
 ## Known Pitfalls
 - i18n support exists but is currently disabled by default (`localize = false` in `vite.config.base.ts`).
 
