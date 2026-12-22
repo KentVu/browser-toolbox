@@ -528,4 +528,101 @@ describe('VimMode', () => {
     statusBar.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
     expect(statusButton.textContent).toBe('Vim mode ON');
   });
+
+  it('toggles the expanded information box with ?', () => {
+    const mode = new VimMode(document);
+    mode.enable();
+
+    const host = document.querySelector('html > div') as HTMLDivElement;
+    const shadow = host.shadowRoot!;
+    const collapseButton = shadow.querySelector<HTMLButtonElement>('#collapse')!;
+    const statusButton = shadow.querySelector<HTMLButtonElement>('#status')!;
+
+    expect(statusButton.textContent).toBe('Vim mode ON');
+    expect(collapseButton.getAttribute('aria-expanded')).toBe('false');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true }));
+
+    expect(mode.isActive()).toBe(true);
+    expect(collapseButton.getAttribute('aria-expanded')).toBe('true');
+    expect(collapseButton.textContent).toBe('▾');
+    expect(statusButton.textContent).toContain('half a page');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true }));
+
+    expect(mode.isActive()).toBe(true);
+    expect(collapseButton.getAttribute('aria-expanded')).toBe('false');
+    expect(collapseButton.textContent).toBe('▸');
+    expect(statusButton.textContent).toBe('Vim mode ON');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', {
+      key: '?',
+      shiftKey: true,
+      ctrlKey: true,
+      bubbles: true,
+    }));
+
+    expect(collapseButton.getAttribute('aria-expanded')).toBe('false');
+    expect(statusButton.textContent).toBe('Vim mode ON');
+  });
+
+  it('does not toggle the information box when ? is pressed in an editable field', () => {
+    const input = visibleElement('input');
+    document.body.appendChild(input);
+    const mode = new VimMode(document);
+    mode.enable();
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true }));
+
+    const host = document.querySelector('html > div') as HTMLDivElement;
+    const shadow = host.shadowRoot!;
+    expect(mode.isActive()).toBe(true);
+    expect(shadow.querySelector('#collapse')?.getAttribute('aria-expanded')).toBe('false');
+    expect(shadow.querySelector('#status')?.textContent).toBe('Vim mode ON');
+  });
+
+  it('keeps the information box expanded after hover when opened with ?', () => {
+    const mode = new VimMode(document);
+    mode.enable();
+
+    const host = document.querySelector('html > div') as HTMLDivElement;
+    const shadow = host.shadowRoot!;
+    const statusBar = shadow.querySelector<HTMLElement>('#status-bar')!;
+    const collapseButton = shadow.querySelector<HTMLButtonElement>('#collapse')!;
+    const statusButton = shadow.querySelector<HTMLButtonElement>('#status')!;
+
+    statusBar.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true }));
+    statusBar.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
+
+    expect(mode.isActive()).toBe(true);
+    expect(collapseButton.getAttribute('aria-expanded')).toBe('true');
+    expect(statusButton.textContent).toContain('half a page');
+  });
+
+  it('toggles the information box with ? without leaving hint mode', () => {
+    const link = visibleElement('a');
+    link.href = '#destination';
+    link.textContent = 'Destination';
+    document.body.appendChild(link);
+    const clicked = vi.spyOn(link, 'click');
+    const mode = new VimMode(document);
+    mode.enable();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true }));
+
+    const host = document.querySelector('html > div') as HTMLDivElement;
+    const shadow = host.shadowRoot!;
+    expect(shadow.querySelector('.hint')).not.toBeNull();
+    expect(clicked).not.toHaveBeenCalled();
+    expect(mode.isActive()).toBe(true);
+    expect(shadow.querySelector('#collapse')?.getAttribute('aria-expanded')).toBe('true');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    expect(shadow.querySelector('.hint')).toBeNull();
+    expect(mode.isActive()).toBe(true);
+    expect(shadow.querySelector('#status')?.textContent).toContain('half a page');
+  });
 });
