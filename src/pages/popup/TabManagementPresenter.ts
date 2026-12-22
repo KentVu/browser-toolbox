@@ -17,7 +17,7 @@ export type CachedTabList = {
 
 export type ShortcutAction =
   | 'enterSearch'
-  | 'toggleShortcutHelp'
+  | 'toggleInstructions'
   | 'nextSearchMatch'
   | 'previousPage'
   | 'nextPage'
@@ -44,7 +44,7 @@ export type ShortcutAction =
 
 const shortcutActionByKey: Record<string, ShortcutAction> = {
   '/': 'enterSearch',
-  '?': 'toggleShortcutHelp',
+  '?': 'toggleInstructions',
   n: 'nextSearchMatch',
   ',': 'previousPage',
   arrowleft: 'previousPage',
@@ -95,8 +95,8 @@ export class TabManagementState {
   lastSearchQuery: string | undefined;
   /** Query used to render `<mark>` on the selected match outside active typing. */
   highlightQuery: string | undefined;
-  /** Whether the floating shortcut help overlay is visible. */
-  showHelp = false;
+  /** Whether the instructions are visible. */
+  showInstructions = false;
   /** Current page's Vim mode; undefined while checking or when unavailable. */
   vimModeEnabled: boolean | undefined;
   /** False until the first tab-list fetch finishes, so the empty state does not flash. */
@@ -289,8 +289,8 @@ class BrowseKeyMode implements PopupKeyMode {
   constructor(private readonly host: PopupKeyHost) {}
 
   handle(key: string): KeyResult | Promise<KeyResult> {
-    if (key === 'escape' && this.host.s().showHelp) {
-      this.host.setState({ showHelp: false });
+    if (key === 'escape' && this.host.s().showInstructions) {
+      this.host.setState({ showInstructions: false });
       return 'handled';
     }
     const action = resolveShortcutAction(key);
@@ -304,8 +304,8 @@ class BrowseKeyMode implements PopupKeyMode {
     switch (action) {
       case 'enterSearch':
         return this.enterSearch();
-      case 'toggleShortcutHelp':
-        return this.toggleShortcutHelp();
+      case 'toggleInstructions':
+        return this.toggleInstructions();
       case 'nextSearchMatch':
         return this.nextSearchMatch();
       case 'previousPage':
@@ -360,8 +360,8 @@ class BrowseKeyMode implements PopupKeyMode {
     return 'handled';
   }
 
-  private async toggleShortcutHelp(): Promise<KeyResult> {
-    this.host.setState({ showHelp: !this.host.s().showHelp });
+  private async toggleInstructions(): Promise<KeyResult> {
+    this.host.setState({ showInstructions: !this.host.s().showInstructions });
     return 'handled';
   }
 
@@ -568,7 +568,7 @@ export class TabManagementPresenter {
   };
 
   enterSearch(): void {
-    this.setState({ searchQuery: '', showHelp: false });
+    this.setState({ searchQuery: '', showInstructions: false });
   }
 
   setState = (state: Partial<TabManagementState>) => {
@@ -577,8 +577,8 @@ export class TabManagementPresenter {
       && state.selectedTabId !== this.state.selectedTabId;
     const next = Object.assign(new TabManagementState(), this.state, state);
     // Close floating help whenever the selected tab actually changes.
-    if (selectedChanged && state.showHelp === undefined) {
-      next.showHelp = false;
+    if (selectedChanged && state.showInstructions === undefined) {
+      next.showInstructions = false;
     }
     this.state = next;
     for (const listener of this.listeners) {
@@ -815,7 +815,7 @@ export class TabManagementPresenter {
     this.setState({
       pageIndex,
       tabKeyMap: genTabKeyMap(visibleTabs(s.tabList, pageIndex).map(tab => tab.id)),
-      showHelp: false,
+      showInstructions: false,
     });
   }
 

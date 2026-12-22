@@ -529,7 +529,7 @@ describe('VimMode', () => {
     expect(statusButton.textContent).toBe('Vim mode ON');
   });
 
-  it('toggles the expanded information box with ?', () => {
+  it('toggles the expanded instructions with ?', () => {
     const mode = new VimMode(document);
     mode.enable();
 
@@ -545,13 +545,15 @@ describe('VimMode', () => {
 
     expect(mode.isActive()).toBe(true);
     expect(collapseButton.getAttribute('aria-expanded')).toBe('true');
+    expect(collapseButton.getAttribute('aria-label')).toBe('Collapse instructions');
     expect(collapseButton.textContent).toBe('▾');
-    expect(statusButton.textContent).toContain('half a page');
+    expect(statusButton.textContent).toContain('? toggles instructions');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true }));
 
     expect(mode.isActive()).toBe(true);
     expect(collapseButton.getAttribute('aria-expanded')).toBe('false');
+    expect(collapseButton.getAttribute('aria-label')).toBe('Expand instructions');
     expect(collapseButton.textContent).toBe('▸');
     expect(statusButton.textContent).toBe('Vim mode ON');
 
@@ -566,7 +568,7 @@ describe('VimMode', () => {
     expect(statusButton.textContent).toBe('Vim mode ON');
   });
 
-  it('does not toggle the information box when ? is pressed in an editable field', () => {
+  it('does not toggle the instructions when ? is pressed in an editable field', () => {
     const input = visibleElement('input');
     document.body.appendChild(input);
     const mode = new VimMode(document);
@@ -581,7 +583,7 @@ describe('VimMode', () => {
     expect(shadow.querySelector('#status')?.textContent).toBe('Vim mode ON');
   });
 
-  it('keeps the information box expanded after hover when opened with ?', () => {
+  it('keeps the instructions expanded after hover when opened with ?', () => {
     const mode = new VimMode(document);
     mode.enable();
 
@@ -600,7 +602,7 @@ describe('VimMode', () => {
     expect(statusButton.textContent).toContain('half a page');
   });
 
-  it('toggles the information box with ? without leaving hint mode', () => {
+  it('toggles the instructions with ? without leaving hint mode', () => {
     const link = visibleElement('a');
     link.href = '#destination';
     link.textContent = 'Destination';

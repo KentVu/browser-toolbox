@@ -56,7 +56,7 @@ _(items moved to Features (Behaviour) / Search enhancements below)_
 - [x] Search using `/` key.
 - [x] Should maintain current page after closing.
 - [x] Move the behaviour of `,`/`.` to `J`/`K` (Shift-j/k), `,`/`.` remain simply prev/next page.
-- [x] Move shortcut help into a floating element??
+- [x] Move instructions into a floating element??
 - [x] Toggle instructions by `?`.
 - [x] Also support searching the hostname too.
 - [x] prev/next page by left/right arrow also.
@@ -70,26 +70,26 @@ _(items moved to Features (Behaviour) / Search enhancements below)_
 
 ## Refactorings
 
-- [ ] Derive popup shortcut help from `shortcutActionByKey` (remove manual duplication in TabManagement.tsx)
-  - Goal: make the help list in `TabManagement.tsx:332` (the `<ul>` of `<kbd>`+descriptions) be generated from (or validated against) the same data that powers key resolution.
-  - Current state: help text is hand-written and must be updated manually when keys or descriptions change (see recent Alt+]/Alt+[ addition).
-  - Files: `src/pages/popup/TabManagementPresenter.ts` (source of `shortcutActionByKey` + `ShortcutAction`), `src/pages/popup/TabManagement.tsx` (render), tests that assert on help text (`test/unit/popup.test.tsx` around help queries).
-  - Challenges: help entries carry human descriptions and grouping (e.g., some are grouped with Alt/Shift notes). Need a way to attach optional `helpText` (and maybe `helpGroup`) per action or per key without making the keymap noisy.
+- [ ] Derive popup instructions from `shortcutActionByKey` (remove manual duplication in TabManagement.tsx)
+  - Goal: make the instructions in `TabManagement.tsx` (the `<ul>` of `<kbd>`+descriptions) be generated from (or validated against) the same data that powers key resolution.
+  - Current state: the instructions are hand-written and must be updated manually when keys or descriptions change (see recent Alt+]/Alt+[ addition).
+  - Files: `src/pages/popup/TabManagementPresenter.ts` (source of `shortcutActionByKey` + `ShortcutAction`), `src/pages/popup/TabManagement.tsx` (render), tests that assert on the instructions (`test/unit/popup.test.tsx`).
+  - Challenges: instruction entries carry human descriptions and grouping (e.g., some are grouped with Alt/Shift notes). Need a way to attach optional `instructionText` (and maybe `instructionGroup`) per action or per key without making the keymap noisy.
   - Approaches to consider:
-    - Add a parallel `helpByAction: Partial<Record<ShortcutAction, string>>` (or richer struct) and a small renderer that walks the map.
-    - Introduce a `ShortcutBinding[]` (see below) that includes `{key, action, help?: string}`.
-    - Keep a small curated help order array that references actions and pulls labels from a central map.
-  - Acceptance: adding or renaming a shortcut + its help description touches only one authoritative place; help tests still pass; no drift between actual keys and documented keys.
-  - Out of scope for this item: i18n of the help text itself.
+    - Add a parallel `instructionByAction: Partial<Record<ShortcutAction, string>>` (or richer struct) and a small renderer that walks the map.
+    - Introduce a `ShortcutBinding[]` (see below) that includes `{key, action, instruction?: string}`.
+    - Keep a small curated instruction order array that references actions and pulls labels from a central map.
+  - Acceptance: adding or renaming a shortcut and its instruction touches only one authoritative place; instruction tests still pass; no drift between actual keys and documented keys.
+  - Out of scope for this item: i18n of the instructions themselves.
 
 - [ ] Unify `shortcutActionByKey` and dispatch (done) — still listed for bookkeeping; consider a declarative `ShortcutBinding[]` later
   - Current state (post place-beside-active green+refactor): `shortcutActionByKey` is the single source of truth for key → `ShortcutAction`. `BrowseKeyMode.handle` calls `resolveShortcutAction` then a type-safe `dispatch(action)` switch (no more parallel `actions` record).
   - Files: `src/pages/popup/TabManagementPresenter.ts:43` (`shortcutActionByKey`), `resolveShortcutAction`, `dispatch` (switch on 23 cases), `Popup.tsx:26` (key construction for ctrl/alt/shift).
   - Remaining bookkeeping / next step:
     - Evaluate extracting a single `type ShortcutBinding = { key: string; action: ShortcutAction; handler: (ctx: ...) => KeyResult | Promise<KeyResult> }` or `description?: string`.
-    - Benefits would be: one list drives resolve map, dispatch, help generation, and possibly tests.
+    - Benefits would be: one list drives resolve map, dispatch, instruction generation, and possibly tests.
     - Tradeoff: current switch is simple, exhaustive by TypeScript, and easy to debug; a registry might require indirection or builder functions for the handlers (which are currently `this.xxx()` methods).
-    - Only pursue if it reduces the switch size or enables help generation without adding much complexity.
+    - Only pursue if it reduces the switch size or enables instruction generation without adding much complexity.
   - Do not change `ShortcutAction` union naming or the existing long action names unless a clear win.
 
 - [ ] Collapse the three near-identical "move selected" methods (moveAndActivate, move, besideActive) behind a shared helper

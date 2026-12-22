@@ -255,7 +255,7 @@ describe('Popup', () => {
         expect(chrome.closePopup).not.toHaveBeenCalled();
 
         fireEvent.keyDown(document, { key: '?', shiftKey: true });
-        const helpItem = within(await screen.findByRole('dialog', { name: 'Shortcut help' }))
+        const helpItem = within(await screen.findByRole('dialog', { name: 'Instructions' }))
           .getByText(/Group tabs by hostname, most recent host first/)
           .closest('li')!;
         expect(within(helpItem).getByText('g')).toBeTruthy();
@@ -584,24 +584,24 @@ describe('Popup', () => {
       expect(screen.getByLabelText('Indicator legend').textContent).toContain('● current');
     });
 
-    it('shows a compact ? help hint and keeps full instructions hidden by default', async () => {
+    it('shows a compact ? instructions hint and keeps the instructions hidden by default', async () => {
       setup();
 
       await renderAndWait(presenter);
 
-      expect(screen.getByLabelText('Toggle shortcut help')).toBeTruthy();
-      expect(screen.queryByRole('dialog', { name: 'Shortcut help' })).toBeNull();
+      expect(screen.getByLabelText('Toggle instructions')).toBeTruthy();
+      expect(screen.queryByRole('dialog', { name: 'Instructions' })).toBeNull();
       expect(screen.queryByText('Select next action:')).toBeNull();
     });
 
-    it('toggles floating shortcut help with ?', async () => {
+    it('toggles the instructions with ?', async () => {
       setup();
 
       await renderAndWait(presenter);
 
       fireEvent.keyDown(document, { key: '?', shiftKey: true });
 
-      const help = await screen.findByRole('dialog', { name: 'Shortcut help' });
+      const help = await screen.findByRole('dialog', { name: 'Instructions' });
       expect(within(help).getByText('Select next action:')).toBeTruthy();
       expect(within(help).getByText(/Move selection down\/up \(pages at edges\)/)).toBeTruthy();
       expect(within(help).getByText(/Enter search mode/)).toBeTruthy();
@@ -614,25 +614,25 @@ describe('Popup', () => {
       expect(within(keyLabel.closest('li')!).getByText(/Move selected tab to the right\/left of current tab/)).toBeTruthy();
 
       fireEvent.keyDown(document, { key: '?', shiftKey: true });
-      expect(screen.queryByRole('dialog', { name: 'Shortcut help' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Instructions' })).toBeNull();
     });
 
-    it('closes floating help with Escape without dismissing the popup', async () => {
+    it('closes the instructions with Escape without dismissing the popup', async () => {
       setup();
 
       await renderAndWait(presenter);
       fireEvent.keyDown(document, { key: '?', shiftKey: true });
-      expect(await screen.findByRole('dialog', { name: 'Shortcut help' })).toBeTruthy();
+      expect(await screen.findByRole('dialog', { name: 'Instructions' })).toBeTruthy();
 
       const escapeEvent = createEvent.keyDown(document, { key: 'Escape' });
       fireEvent(document, escapeEvent);
 
       expect(escapeEvent.defaultPrevented).toBe(true);
-      expect(screen.queryByRole('dialog', { name: 'Shortcut help' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Instructions' })).toBeNull();
       expect(chrome.closePopup).not.toHaveBeenCalled();
     });
 
-    it('closes floating help on selection change, page change, or search', async () => {
+    it('closes the instructions on selection change, page change, or search', async () => {
       const manyTabs = makeTabs(15);
       setup(manyTabs, manyTabs[0]);
 
@@ -641,40 +641,40 @@ describe('Popup', () => {
       expect(presenter.tabManagementPresenter.s().selectedTabId).toBe(manyTabs[1].id);
 
       fireEvent.keyDown(document, { key: '?', shiftKey: true });
-      expect(await screen.findByRole('dialog', { name: 'Shortcut help' })).toBeTruthy();
+      expect(await screen.findByRole('dialog', { name: 'Instructions' })).toBeTruthy();
 
       const tabKey = presenter.tabManagementPresenter.s().tabKeyMap.get(manyTabs[0].id)!;
       fireEvent.keyDown(document, { key: tabKey });
       expect(presenter.tabManagementPresenter.s().selectedTabId).toBe(manyTabs[0].id);
-      expect(screen.queryByRole('dialog', { name: 'Shortcut help' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Instructions' })).toBeNull();
 
       fireEvent.keyDown(document, { key: '?', shiftKey: true });
-      expect(await screen.findByRole('dialog', { name: 'Shortcut help' })).toBeTruthy();
+      expect(await screen.findByRole('dialog', { name: 'Instructions' })).toBeTruthy();
 
       fireEvent.keyDown(document, { key: 'j' });
       expect(presenter.tabManagementPresenter.s().selectedTabId).toBe(manyTabs[1].id);
-      expect(screen.queryByRole('dialog', { name: 'Shortcut help' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Instructions' })).toBeNull();
 
       fireEvent.keyDown(document, { key: '?', shiftKey: true });
-      expect(await screen.findByRole('dialog', { name: 'Shortcut help' })).toBeTruthy();
+      expect(await screen.findByRole('dialog', { name: 'Instructions' })).toBeTruthy();
 
       fireEvent.keyDown(document, { key: '.' });
       expect(presenter.tabManagementPresenter.s().pageIndex).toBe(1);
-      expect(screen.queryByRole('dialog', { name: 'Shortcut help' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Instructions' })).toBeNull();
 
       fireEvent.keyDown(document, { key: '?', shiftKey: true });
-      expect(await screen.findByRole('dialog', { name: 'Shortcut help' })).toBeTruthy();
+      expect(await screen.findByRole('dialog', { name: 'Instructions' })).toBeTruthy();
 
       fireEvent.keyDown(document, { key: ',' });
       expect(presenter.tabManagementPresenter.s().pageIndex).toBe(0);
-      expect(screen.queryByRole('dialog', { name: 'Shortcut help' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Instructions' })).toBeNull();
 
       fireEvent.keyDown(document, { key: '?', shiftKey: true });
-      expect(await screen.findByRole('dialog', { name: 'Shortcut help' })).toBeTruthy();
+      expect(await screen.findByRole('dialog', { name: 'Instructions' })).toBeTruthy();
 
       fireEvent.keyDown(document, { key: '/' });
       expect(presenter.tabManagementPresenter.s().searchQuery).toBe('');
-      expect(screen.queryByRole('dialog', { name: 'Shortcut help' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Instructions' })).toBeNull();
     });
 
     it('activates the selected tab when Enter is pressed', async () => {
@@ -722,7 +722,7 @@ describe('Popup', () => {
       await renderAndWait(presenter);
       fireEvent.keyDown(document, { key: '?', shiftKey: true });
 
-      const help = within(await screen.findByRole('dialog', { name: 'Shortcut help' }))
+      const help = within(await screen.findByRole('dialog', { name: 'Instructions' }))
         .getByText(/Show the selected tab in its window without focusing it/)
         .closest('li')!;
       expect(within(help).getByText('Shift')).toBeTruthy();
@@ -763,7 +763,7 @@ describe('Popup', () => {
       expect(presenter.tabManagementPresenter.s().tabList.map(tab => tab.id)).toEqual([1, 3]);
 
       fireEvent.keyDown(document, { key: '?', shiftKey: true });
-      const help = await screen.findByRole('dialog', { name: 'Shortcut help' });
+      const help = await screen.findByRole('dialog', { name: 'Instructions' });
       expect(within(help).getByText(/Close selected tab/)).toBeTruthy();
       expect(within(help).getByText('x')).toBeTruthy();
     });
@@ -872,7 +872,7 @@ describe('Popup', () => {
       fireEvent.keyDown(document, { key: state.tabKeyMap.get(_tabList[2].id)! });
 
       fireEvent.keyDown(document, { key: '?', shiftKey: true });
-      const help = within(await screen.findByRole('dialog', { name: 'Shortcut help' }))
+      const help = within(await screen.findByRole('dialog', { name: 'Instructions' }))
         .getByText(/next to the active tab without activating it/)
         .closest('li')!;
       const altLabels = within(help).getAllByText('Alt');
@@ -982,7 +982,7 @@ describe('Popup', () => {
       expect(presenter.tabManagementPresenter.s().selectedTabId).toBe(currentTab.id);
 
       fireEvent.keyDown(document, { key: '?', shiftKey: true });
-      const moveHelp = within(await screen.findByRole('dialog', { name: 'Shortcut help' }))
+      const moveHelp = within(await screen.findByRole('dialog', { name: 'Instructions' }))
         .getByText(/Move the selected tab right\/left without closing the popup/);
       expect(moveHelp.closest('li')?.getAttribute('aria-disabled')).not.toBe('true');
 

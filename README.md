@@ -10,6 +10,12 @@ Keyboard-heavy users, vim users. Aiding web browsing by maximizing keyboard usag
 - Or click the extension toolbar icon
 - Remap anytime in `chrome://extensions/shortcuts`
 
+# Terms
+
+- **Instructions**: the action list opened with `?`, both in the popup and in Vim mode. The popup footer shows `? instructions`.
+- **Legend**: the footer key for indicator icons such as the current tab and other windows.
+- **Search shortcuts**: the inline keys shown while searching. They are not the instructions.
+
 # Behaviors
 
 ## Tab list
@@ -71,3 +77,12 @@ Keyboard-heavy users, vim users. Aiding web browsing by maximizing keyboard usag
 Clicking a row selects that tab (does not activate it).
 
 Press `?` for updated instructions.
+
+## Vim mode
+
+Vim mode adds a page overlay for keyboard scrolling and link hints. It starts collapsed, showing `Vim mode ON`. The expanded shortcut text is the **instructions**.
+
+- `?` toggles the instructions. Press it again to collapse them.
+- `?` does nothing in an editable field, or when Ctrl, Alt, or Meta is held.
+- Hovering the overlay shows the instructions until the pointer leaves, unless they were opened with `?` or the expand button.
+- Hint modes (`f` activate, `y` copy, `w` scroll target) stay open while `?` toggles the instructions.
