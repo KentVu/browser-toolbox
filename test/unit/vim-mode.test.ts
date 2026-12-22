@@ -511,6 +511,31 @@ describe('VimMode', () => {
     expect(statusBar.style.top).toBe('0px');
   });
 
+  it('keeps the instructions collapsed when dragging from the handle', () => {
+    const mode = new VimMode(document);
+    mode.enable();
+
+    const host = document.querySelector('html > div') as HTMLDivElement;
+    const shadow = host.shadowRoot!;
+    const statusBar = shadow.querySelector<HTMLElement>('#status-bar')!;
+    const dragHandle = shadow.querySelector<HTMLElement>('#drag-handle')!;
+    const collapseButton = shadow.querySelector<HTMLButtonElement>('#collapse')!;
+    const statusButton = shadow.querySelector<HTMLButtonElement>('#status')!;
+
+    statusBar.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+    expect(statusButton.textContent).toContain('half a page');
+
+    dragHandle.dispatchEvent(new PointerEvent('pointerdown', {
+      button: 0,
+      clientX: 710,
+      clientY: 20,
+      bubbles: true,
+    }));
+
+    expect(collapseButton.getAttribute('aria-expanded')).toBe('false');
+    expect(statusButton.textContent).toBe('Vim mode ON');
+  });
+
   it('temporarily expands a collapsed overlay on mouse hover', () => {
     const mode = new VimMode(document);
     mode.enable();
