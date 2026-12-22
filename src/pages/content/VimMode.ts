@@ -361,6 +361,13 @@ export class VimMode {
     if (this.isEditable(event.target)) {
       return;
     }
+    if (this.isPlainKey(event, '?')) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.collapsed = !this.collapsed;
+      this.updateStatus();
+      return;
+    }
     if (this.hintsVisible) {
       this.onHintKeyDown(event);
       return;
