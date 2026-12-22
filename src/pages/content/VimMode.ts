@@ -32,6 +32,7 @@ export class VimMode {
   private host: HTMLDivElement | undefined;
   private hintContainer: HTMLDivElement | undefined;
   private statusBar: HTMLDivElement | undefined;
+  private dragHandle: HTMLElement | undefined;
   private collapseButton: HTMLButtonElement | undefined;
   private statusButton: HTMLButtonElement | undefined;
   private hints: Hint[] = [];
@@ -112,6 +113,7 @@ export class VimMode {
     this.host = host;
     this.hintContainer = shadow.querySelector<HTMLDivElement>('#hints')!;
     this.statusBar = shadow.querySelector<HTMLDivElement>('#status-bar')!;
+    this.dragHandle = shadow.querySelector<HTMLElement>('#drag-handle')!;
     this.collapseButton = shadow.querySelector<HTMLButtonElement>('#collapse')!;
     this.statusButton = shadow.querySelector<HTMLButtonElement>('#status')!;
     this.statusBar.addEventListener('mouseenter', this.onStatusMouseEnter);
@@ -150,6 +152,7 @@ export class VimMode {
     this.host = undefined;
     this.hintContainer = undefined;
     this.statusBar = undefined;
+    this.dragHandle = undefined;
     this.collapseButton = undefined;
     this.statusButton = undefined;
   }
@@ -286,7 +289,7 @@ export class VimMode {
     if (!this.statusBar || (event.button !== 0 && event.button !== undefined)) {
       return;
     }
-    if (event.target === this.statusBar.querySelector('#drag-handle')) {
+    if (event.target === this.dragHandle) {
       this.hovered = false;
       this.updateStatus();
     }
