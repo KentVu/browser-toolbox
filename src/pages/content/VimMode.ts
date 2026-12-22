@@ -286,6 +286,10 @@ export class VimMode {
     if (!this.statusBar || (event.button !== 0 && event.button !== undefined)) {
       return;
     }
+    if (event.target === this.statusBar.querySelector('#drag-handle')) {
+      this.hovered = false;
+      this.updateStatus();
+    }
     this.dragCleanup?.();
     const statusBar = this.statusBar;
     const startX = event.clientX;
