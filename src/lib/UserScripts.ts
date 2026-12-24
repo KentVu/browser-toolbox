@@ -110,7 +110,20 @@ export function toUserScriptRegistration(script: UserScriptDefinition): UserScri
   };
 }
 
-export async function reconcileUserScripts(
+let reconcileQueue = Promise.resolve();
+
+export function reconcileUserScripts(
+  chrome: Pick<ChromeApi, 'storage' | 'userScripts'>,
+): Promise<void> {
+  const reconcile = reconcileQueue.then(() => reconcileUserScriptsNow(chrome));
+  reconcileQueue = reconcile.then(
+    () => undefined,
+    () => undefined,
+  );
+  return reconcile;
+}
+
+async function reconcileUserScriptsNow(
   chrome: Pick<ChromeApi, 'storage' | 'userScripts'>,
 ): Promise<void> {
   const stored = await chrome.storage.getLocal<unknown>(USER_SCRIPTS_STORAGE_KEY);
