@@ -113,6 +113,33 @@ describe('stored user scripts', () => {
 });
 
 describe('reconcileUserScripts', () => {
+  it('serializes concurrent reconciliation so a script is registered only once', async () => {
+    const chrome = createMockChromeApi();
+    const scriptId = `${USER_SCRIPT_ID_PREFIX}concurrent`;
+    let registered = false;
+    await chrome.storage.setLocal(USER_SCRIPTS_STORAGE_KEY, [{
+      id: scriptId,
+      name: 'Concurrent',
+      matches: ['https://example.com/*'],
+      source: 'window.concurrent = true;',
+      runAt: 'document_idle',
+      enabled: true,
+    }]);
+    vi.spyOn(chrome.userScripts, 'getRegistered').mockImplementation(async () =>
+      registered ? [{ id: scriptId }] : []);
+    vi.spyOn(chrome.userScripts, 'register').mockImplementation(async () => {
+      registered = true;
+    });
+
+    await Promise.all([
+      reconcileUserScripts(chrome),
+      reconcileUserScripts(chrome),
+    ]);
+
+    expect(chrome.userScripts.register).toHaveBeenCalledTimes(1);
+    expect(chrome.userScripts.update).toHaveBeenCalledTimes(1);
+  });
+
   it('updates current scripts, registers new scripts, and removes stale owned scripts only', async () => {
     const chrome = createMockChromeApi();
     const existingId = `${USER_SCRIPT_ID_PREFIX}existing`;
