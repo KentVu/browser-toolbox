@@ -8,6 +8,8 @@ const SCROLLABLE_OVERFLOW = /^(auto|scroll|overlay)$/;
 const CLICKABLE_SELECTOR = [
   'a[href]',
   'button',
+  '[ng-click]',
+  '[go-click]',
   'input:not([type="hidden"])',
   'select',
   'textarea',
