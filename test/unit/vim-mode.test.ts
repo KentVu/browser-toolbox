@@ -96,6 +96,24 @@ describe('VimMode', () => {
     expect(document.querySelector('html > div')).toBeNull();
   });
 
+  it('activates an Angular go-click anchor with a nested span', () => {
+    const link = visibleElement('a');
+    link.setAttribute('go-click', '/profile/');
+    const span = document.createElement('span');
+    span.className = 'ng-scope';
+    span.textContent = 'User Settings';
+    link.appendChild(span);
+    document.body.appendChild(link);
+    const clicked = vi.spyOn(link, 'click');
+    const mode = new VimMode(document);
+
+    mode.enable();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+
+    expect(clicked).toHaveBeenCalledOnce();
+  });
+
   it('copies a link URL when its label is typed in copy mode', () => {
     const link = visibleElement('a');
     link.href = 'https://example.com/destination';
